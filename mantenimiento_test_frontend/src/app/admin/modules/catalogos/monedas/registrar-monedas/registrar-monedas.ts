@@ -18,11 +18,11 @@ export class RegistrarMonedas {
   protected formMoneda!: FormGroup;
 
   constructor (
-    private modal: ModalService, 
-    private ch: ChangeDetectorRef, 
-    private fb: FormBuilder,
+    private modal:    ModalService, 
+    private ch:       ChangeDetectorRef, 
+    private fb:       FormBuilder,
     private messages: MessagesService,
-    private monedas: Monedaservice
+    private monedas:  Monedaservice
   ) {}
 
   async ngOnInit(): Promise<any> {

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Admin\Catalogos;
 
 use App\Http\Controllers\Controller;
-use App\Services\Admin\Services\Catalogos\EmpleadosService;
+use App\Services\Admin\Catalogos\EmpleadosService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -33,20 +33,18 @@ class EmpleadosController extends Controller
         }
     }
 
-    public function obtenerListaEmpleados() {
+    public function obtenerListaEmpleados(Request $request)
+    {
         try {
-            return $this->empleadosService->obtenerListaEmpleados();
+            return $this->empleadosService->obtenerListaEmpleados($request->all());
         } catch (\Throwable $error) {
             Log::alert('*********************************************');
-            Log::alert('Error al obtener información de los Empleados');
+            Log::alert('Error al obtener información de Empleados');
             Log::alert($error);
-
-            return response()->json(
-                [
-                    'error'   => $error,
-                    'mensaje' => 'Ocurrio un error interno'
-                ], 500
-            );
+            return response()->json([
+                'error'   => $error,
+                'mensaje' => 'Ocurrió un error interno'
+            ], 500);
         }
     }
 

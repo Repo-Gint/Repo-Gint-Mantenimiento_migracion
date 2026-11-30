@@ -18,9 +18,10 @@ export class RegistrarUsuario implements OnInit {
 
   protected formUsuario!: FormGroup;
 
-  protected listaRol:             any[] = []; 
-  protected listaempleado:        any[] = [];
-  protected listaPermisos:        any[] = []; 
+  protected listaRol:              any[] = []; 
+  protected listaempleado:         any[] = [];
+  protected listaPermisos:         any[] = []; 
+  protected listadepartamento:     any[] = [];    
   protected permisosSeleccionados: number[] = []; 
   
   // Ahora se muestran los permisos siempre que se seleccione cualquier rol
@@ -28,8 +29,10 @@ export class RegistrarUsuario implements OnInit {
 
   protected dropdownEmpleadoAbierto: boolean = false;
   protected dropdownRolAbierto: boolean = false;
+  protected dropdownDepartamentoAbierto: boolean = false;
   protected empleadoSeleccionadoTexto: string = '';
   protected rolSeleccionadoTexto: string = '';
+  protected departamentoSeleccionadoTexto: string = '';
 
   protected passwordStrength: number = 0;
   protected strengthColorClass: string = 'bg-danger';
@@ -62,27 +65,35 @@ export class RegistrarUsuario implements OnInit {
       : [Validators.minLength(6)];
 
     this.formUsuario = this.fb.group({
-      id_employee:   ['', [Validators.required]],
-      id_rol_users:  ['', [Validators.required]],
-      busines_mail:  ['', [Validators.required, Validators.email]],
-      password:      ['', passwordValidators],
-      permisos:      [[]]
+      id_employee:    ['', [Validators.required]],
+      id_rol_users:   ['', [Validators.required]],
+      id_departament: ['', [Validators.required]],
+      busines_mail:   ['', [Validators.required, Validators.email]],
+      password:       ['', passwordValidators],
+      permisos:       [[]]
     });
   } 
 
-  protected toggleDropdown(tipo: 'empleado' | 'rol'): void {
+  protected toggleDropdown(tipo: 'empleado' | 'rol' | 'departamento'): void {
     if (tipo === 'empleado') {
       this.dropdownEmpleadoAbierto = !this.dropdownEmpleadoAbierto;
       this.dropdownRolAbierto = false;
-    } else {
+      this.dropdownDepartamentoAbierto = false;
+    } else if (tipo === 'rol') {
       this.dropdownRolAbierto = !this.dropdownRolAbierto;
       this.dropdownEmpleadoAbierto = false;
+      this.dropdownDepartamentoAbierto = false;
+    } else {
+      this.dropdownDepartamentoAbierto = !this.dropdownDepartamentoAbierto;
+      this.dropdownEmpleadoAbierto = false;
+      this.dropdownRolAbierto = false;
     }
   }
 
   protected cerrarDropdowns(): void {
     this.dropdownEmpleadoAbierto = false;
     this.dropdownRolAbierto = false;
+    this.dropdownDepartamentoAbierto = false;
   }
 
   protected seleccionarEmpleado(id: any, nombre: string): void {
@@ -158,20 +169,42 @@ export class RegistrarUsuario implements OnInit {
     return this.permisosSeleccionados.includes(idPermission);
   }
 
-  public async obtenerDetalleUsuario(pkUsuario: number): Promise<void> {
+ public async obtenerDetalleUsuario(pkUsuario: number): Promise<void> {
     return this.usuarios.obtenerDetalleUsuario(pkUsuario).toPromise().then(
-      respuesta => {
+      async respuesta => {
         const usuario = respuesta.usuario;
 
         this.formUsuario.get('id_rol_users')?.setValue(usuario.id_rol_users);
+        this.formUsuario.get('id_departament')?.setValue(usuario.id_departament);
         this.formUsuario.get('id_employee')?.setValue(usuario.id_employee);
         this.formUsuario.get('busines_mail')?.setValue(usuario.busines_mail);
-        
-        const empEncontrado = this.listaempleado.find(e => String(e.id_employee) === String(usuario.id_employee));
-        if (empEncontrado) this.empleadoSeleccionadoTexto = empEncontrado.Name;
 
-        const rolEncontrado = this.listaRol.find(r => String(r.id_roles) === String(usuario.id_rol_users));
-        if (rolEncontrado) this.rolSeleccionadoTexto = rolEncontrado.roles;
+        const departamentoEncontrado = this.listadepartamento.find(
+          departamento => String(departamento.id_departaments) === String(usuario.id_departament)
+        );
+        if (departamentoEncontrado) {
+          this.departamentoSeleccionadoTexto = departamentoEncontrado.Departament_ES;
+        }
+
+        if (usuario.id_departament) {
+          await this.cargarEmpleadosPorDepartamento(usuario.id_departament);
+        }
+
+        const empleadoEncontrado = this.listaempleado.find(
+          empleado => String(empleado.id_employee) === String(usuario.id_employee)
+        );
+        if (empleadoEncontrado) {
+          this.empleadoSeleccionadoTexto = `${empleadoEncontrado.name} ${empleadoEncontrado.paternal || ''}`.trim();
+        } else if (usuario.empleado) {
+          this.empleadoSeleccionadoTexto = usuario.empleado;
+        }
+
+        const rolEncontrado = this.listaRol.find(
+          rol => String(rol.id_roles) === String(usuario.id_rol_users)
+        );
+        if (rolEncontrado) {
+          this.rolSeleccionadoTexto = rolEncontrado.roles;
+        }
 
         this.permisosSeleccionados = usuario.permisos || [];
         this.verificarVisibilidadPermisos(usuario.id_rol_users);
@@ -179,6 +212,7 @@ export class RegistrarUsuario implements OnInit {
         if (usuario.password) {
           this.onPasswordInput({ target: { value: '123456' } });
         }
+
         this.ch.detectChanges();
       }
     );
@@ -188,9 +222,10 @@ export class RegistrarUsuario implements OnInit {
     try {
       const respuesta: any = await this.usuarios.obtenerRecursosRegistroUsuario().toPromise();
  
-      this.listaRol      = respuesta.recursos.listaRol;
-      this.listaempleado = respuesta.recursos.listaempleado;
-      this.listaPermisos = respuesta.recursos.listaPermisos || [];
+      this.listaRol          = respuesta.recursos.listaRol;
+      this.listadepartamento = respuesta.recursos.listadepartamento;
+      this.listaempleado     = [];
+      this.listaPermisos     = respuesta.recursos.listaPermisos || [];
  
       const rolActual = this.formUsuario.get('id_rol_users')?.value;
       if (rolActual) {
@@ -201,6 +236,40 @@ export class RegistrarUsuario implements OnInit {
     } catch (error) {
       this.messages.mensajeGenerico('error', 'error');
     }
+  }
+
+  protected async cargarEmpleadosPorDepartamento(idDepartamento: any): Promise<void> {
+    if (!idDepartamento) {
+      this.listaempleado = [];
+      this.ch.detectChanges();
+      return;
+    }
+
+    try {
+      const respuesta: any = await this.usuarios.obtenerEmpleadosPorDepartamento(Number(idDepartamento)).toPromise();
+      this.listaempleado = respuesta.empleados || [];
+      this.ch.detectChanges();
+    } catch (error) {
+      this.listaempleado = [];
+      this.messages.mensajeGenerico('Error al cargar los empleados del departamento', 'error');
+    }
+  }
+
+  protected async seleccionarDepartamento(id: any, nombre: string): Promise<void> {
+    const idAnterior = this.formUsuario.get('id_departament')?.value;
+
+    this.formUsuario.get('id_departament')?.setValue(id);
+    this.departamentoSeleccionadoTexto = id ? nombre : '';
+    this.dropdownDepartamentoAbierto = false;
+    this.formUsuario.get('id_departament')?.markAsTouched();
+
+    if (String(idAnterior) !== String(id)) {
+      this.formUsuario.get('id_employee')?.setValue('');
+      this.empleadoSeleccionadoTexto = '';
+      await this.cargarEmpleadosPorDepartamento(id);
+    }
+
+    this.ch.detectChanges();
   }
  
   protected validarCamposYRegistrar(): void {
@@ -230,9 +299,7 @@ export class RegistrarUsuario implements OnInit {
 
   protected registrarUsuario(): void {
       this.messages.mensajeConfirmacionCustom(
-          '¿Está seguro de registrar el usuario con sus permisos?',
-          'question',
-          'Registrar usuario'
+          '¿Está seguro de registrar el usuario con sus permisos?', 'question', 'Registrar usuario'
       ).then(res => {
         if (!res.isConfirmed) return;
  

@@ -7,6 +7,7 @@ use App\Models\Tblorders;
 use App\Models\TblUsuarios;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class OrdenesRepository
 {
@@ -50,14 +51,18 @@ class OrdenesRepository
 
     public function registrarOrdenes(array $ordenes)
     {
-        $registro = new Tblorders();
+        $registro = new TblOrders();
 
         $registro->id_type_orders       = $ordenes['id_type_orders'];
-        $registro->id_area              = $ordenes['id_area'];
-        $registro->id_cat_machines      = $ordenes['id_cat_machines'];
-        $registro->id_machines          = $ordenes['id_machines'];
+        $registro->id_area              = !empty($ordenes['id_area']) ? $ordenes['id_area'] : null;
+        $registro->id_cat_machines      = !empty($ordenes['id_cat_machines']) ? $ordenes['id_cat_machines'] : null;
+        $registro->id_machines          = !empty($ordenes['id_machines']) ? $ordenes['id_machines'] : null;
+        $registro->delivery_date        = !empty($ordenes['delivery_date']) ? $ordenes['delivery_date'] : null;
         $registro->id_departaments      = $ordenes['id_departaments'];
         $registro->id_employee          = $ordenes['id_employee'];
+        if (Schema::hasColumn('tbl_orders', 'id_users')) {
+            $registro->id_users         = !empty($ordenes['id_users']) ? $ordenes['id_users'] : null;
+        }
         $registro->id_type_maintenances = $ordenes['id_type_maintenances'];
         $registro->id_status_order      = 1;
         $registro->id_priority          = $ordenes['id_priority'];
@@ -65,8 +70,9 @@ class OrdenesRepository
         $registro->problem_description  = $ordenes['problem_description'];
         $registro->conclusion           = $ordenes['conclusion'] ?? null;
         $registro->application          = Carbon::now();
-        $registro->start_date           = Carbon::now();
-        $registro->end_date             = Carbon::now();
+        $registro->start_date           = null;
+        $registro->reassignment_date    = null;
+        $registro->end_date             = null;
         $registro->save();
 
         return $registro;
@@ -84,7 +90,7 @@ class OrdenesRepository
 
     public function cancelarOrden(int $id_order)
     {
-        $orden = Tblorders::findOrFail($id_order);
+        $orden = TblOrders::findOrFail($id_order);
         $orden->cancellation_date = Carbon::now();
         $orden->id_status_order   = 4;
         $orden->save();
@@ -97,15 +103,17 @@ class OrdenesRepository
         return DB::table('Cat_Status_Order')->get();
     }
 
-    public function ObtenerListaGeneralOrdenes(int|string|null $pkArea, int|string|null $pkStatus, ?int $idEmployee = null)
+    public function ObtenerListaGeneralOrdenes(int $pkArea, int $pkStatus, ?int $idEmployee = null, int $pkTipoOrden = 0)
     {
-        $query = Tblorders::select(
+        $query = TblOrders::select(
             DB::raw("CONCAT('ORD-', tbl_orders.id_order) as folio"),
             'tbl_orders.id_order',
+            'tbl_orders.id_type_orders',
+            'tbl_orders.delivery_date',
             'cat_departaments.Departament_ES',
-            'cat_areas.area',
-            'cat_machines.cat_machines',
-            'tbl_machines.machines',
+            DB::raw("COALESCE(cat_areas.area, 'Mantenimiento General') as area"),
+            DB::raw("COALESCE(cat_machines.cat_machines, 'N/A') as cat_machines"),
+            DB::raw("COALESCE(tbl_machines.machines, 'N/A') as machines"),
             'tbl_employee.Name',
             'cat_type_maintenances.type_maintenances',
             'cat_type_orders.type_orders',
@@ -116,21 +124,34 @@ class OrdenesRepository
             'tbl_orders.conclusion',
             'tbl_orders.application',
             'tbl_orders.start_date',
+            'tbl_orders.created_at',
             'tbl_orders.end_date'
         )
-            ->join('cat_areas',             'cat_areas.id_area',                          'tbl_orders.id_area')
-            ->join('cat_status_order',      'cat_status_order.id_status_order',           'tbl_orders.id_status_order')
-            ->join('cat_machines',          'cat_machines.id_cat_machines',               'tbl_orders.id_cat_machines')
-            ->join('tbl_machines',          'tbl_machines.id_machines',                   'tbl_orders.id_machines')
-            ->join('cat_departaments',      'cat_departaments.id_departaments',           'tbl_orders.id_departaments')
-            ->join('tbl_employee',          'tbl_employee.id_employee',                   'tbl_orders.id_employee')
-            ->join('cat_type_maintenances', 'cat_type_maintenances.id_type_maintenances', 'tbl_orders.id_type_maintenances')
-            ->join('cat_type_orders',       'cat_type_orders.id_type_orders',             'tbl_orders.id_type_orders')
-            ->join('cat_priority',          'cat_priority.id_priority',                   'tbl_orders.id_priority')
-            ->where([
-                ['tbl_orders.id_area',         $pkArea],
-                ['tbl_orders.id_status_order', $pkStatus]
-            ]);
+            ->leftJoin('cat_areas',         'cat_areas.id_area',                          '=', 'tbl_orders.id_area')
+            ->join('cat_status_order',      'cat_status_order.id_status_order',           '=', 'tbl_orders.id_status_order')
+            ->leftJoin('cat_machines',      'cat_machines.id_cat_machines',               '=', 'tbl_orders.id_cat_machines')
+            ->leftJoin('tbl_machines',      'tbl_machines.id_machines',                   '=', 'tbl_orders.id_machines')
+            ->join('cat_departaments',      'cat_departaments.id_departaments',           '=', 'tbl_orders.id_departaments')
+            ->join('tbl_employee',          'tbl_employee.id_employee',                   '=', 'tbl_orders.id_employee')
+            ->join('cat_type_maintenances', 'cat_type_maintenances.id_type_maintenances', '=', 'tbl_orders.id_type_maintenances')
+            ->join('cat_type_orders',       'cat_type_orders.id_type_orders',             '=', 'tbl_orders.id_type_orders')
+            ->join('cat_priority',          'cat_priority.id_priority',                   '=', 'tbl_orders.id_priority')
+            ->where('tbl_orders.id_status_order', $pkStatus);
+
+        if ($pkArea > 0) {
+            $query->where('tbl_orders.id_area', $pkArea);
+        }
+
+        if ($pkTipoOrden > 0) {
+            if ($pkTipoOrden === 7) {
+                $query->where(function ($q) use ($pkTipoOrden) {
+                    $q->where('tbl_orders.id_type_orders', $pkTipoOrden)
+                      ->orWhereRaw('LOWER(cat_type_maintenances.type_maintenances) LIKE ?', ['%preventivo%']);
+                });
+            } else {
+                $query->where('tbl_orders.id_type_orders', $pkTipoOrden);
+            }
+        }
 
         if ($idEmployee !== null) {
             $query->where('tbl_orders.id_employee', $idEmployee);
@@ -141,39 +162,46 @@ class OrdenesRepository
 
     public function obtenerDetalleOrden(int $pkOrden)
     {
-        return Tblorders::select(
-                'tbl_orders.id_order',
-                'tbl_orders.id_machines',
-                'tbl_orders.id_departaments',
-                'tbl_orders.id_area',
-                'tbl_orders.id_employee',
-                'tbl_orders.id_cat_machines',
-                'tbl_orders.id_type_maintenances',
-                'tbl_orders.id_type_orders',
-                'tbl_orders.id_status_order',
-                'tbl_orders.id_priority',
-                'tbl_orders.order_folio as folio_orden',
-                'tbl_orders.problem_description',
-                'tbl_orders.conclusion',
-                'tbl_orders.application',
-                'tbl_orders.start_date',
-                'tbl_orders.end_date',
-                'cat_departaments.Departament_ES',
-                'cat_areas.area',
-                'cat_machines.cat_machines',
-                'tbl_machines.machines',
-                'tbl_employee.Name as usuario',
-                'tbl_employee.busines_mail',
-                'cat_type_maintenances.type_maintenances',
-                'cat_type_orders.type_orders',
-                'cat_status_order.status',
-                'cat_status_order.color',
-                'cat_priority.priority'
-            )
-            ->join('cat_areas',             'cat_areas.id_area',                          '=', 'tbl_orders.id_area')
+        $columnas = [
+            'tbl_orders.id_order',
+            'tbl_orders.id_machines',
+            'tbl_orders.id_departaments',
+            'tbl_orders.id_area',
+            'tbl_orders.id_employee',
+            'tbl_orders.id_cat_machines',
+            'tbl_orders.id_type_maintenances',
+            'tbl_orders.id_type_orders',
+            'tbl_orders.id_status_order',
+            'tbl_orders.id_priority',
+            'tbl_orders.delivery_date',
+            'tbl_orders.order_folio as folio_orden',
+            'tbl_orders.problem_description',
+            'tbl_orders.conclusion',
+            'tbl_orders.application',
+            'tbl_orders.start_date',
+            'tbl_orders.end_date',
+            'cat_departaments.Departament_ES',
+            DB::raw("COALESCE(cat_areas.area, 'Mantenimiento General') as area"),
+            DB::raw("COALESCE(cat_machines.cat_machines, 'N/A') as cat_machines"),
+            DB::raw("COALESCE(tbl_machines.machines, 'N/A') as machines"),
+            'tbl_employee.name as usuario',
+            'tbl_employee.busines_mail',
+            'cat_type_maintenances.type_maintenances',
+            'cat_type_orders.type_orders',
+            'cat_status_order.status',
+            'cat_status_order.color',
+            'cat_priority.priority'
+        ];
+
+        if (Schema::hasColumn('tbl_orders', 'id_users')) {
+            $columnas[] = 'tbl_orders.id_users';
+        }
+
+        return TblOrders::select($columnas)
+            ->leftJoin('cat_areas',         'cat_areas.id_area',                          '=', 'tbl_orders.id_area')
             ->join('cat_status_order',      'cat_status_order.id_status_order',           '=', 'tbl_orders.id_status_order')
-            ->join('cat_machines',          'cat_machines.id_cat_machines',               '=', 'tbl_orders.id_cat_machines')
-            ->join('tbl_machines',          'tbl_machines.id_machines',                   '=', 'tbl_orders.id_machines')
+            ->leftJoin('cat_machines',      'cat_machines.id_cat_machines',               '=', 'tbl_orders.id_cat_machines')
+            ->leftJoin('tbl_machines',      'tbl_machines.id_machines',                   '=', 'tbl_orders.id_machines')
             ->join('cat_departaments',      'cat_departaments.id_departaments',           '=', 'tbl_orders.id_departaments')
             ->join('tbl_employee',          'tbl_employee.id_employee',                   '=', 'tbl_orders.id_employee')
             ->join('cat_type_maintenances', 'cat_type_maintenances.id_type_maintenances', '=', 'tbl_orders.id_type_maintenances')
@@ -188,7 +216,26 @@ class OrdenesRepository
         return TblOrdenesAsignacion::where('tbl_orders_assignment.id_order', $pkOrden)
             ->join('tbl_users', 'tbl_users.id_users', '=', 'tbl_orders_assignment.id_users')
             ->join('tbl_employee', 'tbl_employee.id_employee', '=', 'tbl_users.id_employee')
-            ->pluck('tbl_employee.Name');
+            ->select(
+                DB::raw("TRIM(CONCAT(tbl_employee.Name, ' ', COALESCE(tbl_employee.Paternal, ''), ' ', COALESCE(tbl_employee.Maternal, ''))) as nombre_completo")
+            )
+            ->pluck('nombre_completo');
+    }
+
+    public function abrirOrdenSiEstaRecibida(int $pkOrden): bool
+    {
+        $orden = TblOrders::findOrFail($pkOrden);
+
+        if ((int)$orden->id_status_order === 1) {
+            $orden->id_status_order = 2;
+            if (empty($orden->start_date)) {
+                $orden->start_date = Carbon::now();
+            }
+            $orden->save();
+            return true;
+        }
+
+        return false;
     }
 
     public function obtenerIdsUsuariosAsignadosOrden(int $pkOrden)
@@ -244,7 +291,7 @@ class OrdenesRepository
                 'id_order',
                 'url_resolution_image',
                 DB::raw("CONCAT('{$baseUrl}/storage/', url_resolution_image) AS public_url"),
-                DB::raw("CONCAT('" . public_path('storage/') . "', url_resolution_image) AS absolute_path")
+                DB::raw("CONCAT('" . public_path('storage/') . "', url_resolution_image)")
             )
             ->where('id_order', $pkOrden)
             ->get();
@@ -259,20 +306,26 @@ class OrdenesRepository
 
     public function actualizarOrden(int $id, array $orden)
     {
-        Tblorders::where('id_order', $id)
-            ->update([
-                'id_machines'          => $orden['id_machines'],
-                'id_cat_machines'      => $orden['id_cat_machines'],
-                'id_departaments'      => $orden['id_departaments'],
-                'id_area'              => $orden['id_area'],
-                'id_employee'          => $orden['id_employee'],
-                'id_type_maintenances' => $orden['id_type_maintenances'],
-                'id_type_orders'       => $orden['id_type_orders'],
-                'id_priority'          => $orden['id_priority'],
-                'order_folio'          => $orden['order_folio'],
-                'problem_description'  => $orden['problem_description'],
-                'conclusion'           => $orden['conclusion'] ?? null
-            ]);
+        $datosActualizar = [
+            'id_machines'          => !empty($orden['id_machines']) ? $orden['id_machines'] : null,
+            'id_cat_machines'      => !empty($orden['id_cat_machines']) ? $orden['id_cat_machines'] : null,
+            'id_area'              => !empty($orden['id_area']) ? $orden['id_area'] : null,
+            'delivery_date'        => !empty($orden['delivery_date']) ? $orden['delivery_date'] : null,
+            'id_departaments'      => $orden['id_departaments'],
+            'id_employee'          => $orden['id_employee'],
+            'id_type_maintenances' => $orden['id_type_maintenances'],
+            'id_type_orders'       => $orden['id_type_orders'],
+            'id_priority'          => $orden['id_priority'],
+            'order_folio'          => $orden['order_folio'],
+            'problem_description'  => $orden['problem_description'],
+            'conclusion'           => $orden['conclusion'] ?? null
+        ];
+
+        if (Schema::hasColumn('tbl_orders', 'id_users')) {
+            $datosActualizar['id_users'] = !empty($orden['id_users']) ? $orden['id_users'] : null;
+        }
+
+        TblOrders::where('id_order', $id)->update($datosActualizar);
     }
 
     public function actualizarEvidencias(int $id_order, array $evidencias)
@@ -300,9 +353,20 @@ class OrdenesRepository
 
     public function cambiarStatusOrder(int $pkOrden, int $status)
     {
-        $orden = Tblorders::findOrFail($pkOrden);
+        $orden = TblOrders::findOrFail($pkOrden);
         $orden->id_status_order = $status;
-        $orden->save();
+
+        if ($status === 2 && empty($orden->start_date)) {
+            $orden->start_date = Carbon::now();
+        } elseif ($status === 4) {
+            $orden->cancellation_date = Carbon::now();
+        } elseif ($status === 5) {
+            $orden->end_date = Carbon::now();
+        } elseif ($status === 6) {
+            $orden->reassignment_date = Carbon::now();
+        }
+
+        return $orden->save();
     }
 
     public function obtenerCorreoYFolioOrden(int $id_order)
@@ -310,12 +374,17 @@ class OrdenesRepository
         return DB::table('tbl_orders')
             ->select(
                 'tbl_orders.id_order',
+                'tbl_orders.id_type_orders',
+                'tbl_orders.id_type_maintenances',
+                'tbl_orders.delivery_date',
                 DB::raw("CONCAT('ORD-', tbl_orders.id_order) as folio"),
                 'tbl_employee.busines_mail as user_business_mail',
                 'tbl_employee.Name as employee_name',
-                'tbl_machines.machines'
+                'cat_type_maintenances.type_maintenances',
+                DB::raw("CASE WHEN tbl_orders.id_type_orders = 3 OR tbl_orders.id_machines IS NULL THEN 'Mantenimiento General' ELSE tbl_machines.machines END as machines")
             )
             ->join('tbl_employee', 'tbl_employee.id_employee', '=', 'tbl_orders.id_employee')
+            ->join('cat_type_maintenances', 'cat_type_maintenances.id_type_maintenances', '=', 'tbl_orders.id_type_maintenances')
             ->leftJoin('tbl_machines', 'tbl_machines.id_machines', '=', 'tbl_orders.id_machines')
             ->where('tbl_orders.id_order', $id_order)
             ->first();
@@ -331,6 +400,7 @@ class OrdenesRepository
                 'tbl_chat_mesages_order.id_order',
                 'tbl_chat_mesages_order.id_users',
                 DB::raw("CONCAT(tbl_employee.Name, ' ', tbl_employee.Paternal) as remitente"),
+                DB::raw("CASE WHEN tbl_users.id_rol_users IN (2, 3) THEN 1 ELSE 0 END as es_admin"),
                 'tbl_chat_mesages_order.id_business_mail as business_mail',
                 'tbl_chat_mesages_order.subject',
                 'tbl_chat_mesages_order.content',
@@ -400,13 +470,13 @@ class OrdenesRepository
 
     public function eliminarOrden(int $id_order)
     {
-        $orden = Tblorders::findOrFail($id_order);
+        $orden = TblOrders::findOrFail($id_order);
         return $orden->delete();
     }
 
     public function obtenerDatosPdfOrden(int $pkOrden)
     {
-        $orden = Tblorders::select(
+        $orden = TblOrders::select(
                 'tbl_orders.id_order',
                 DB::raw("CONCAT('ORD-', tbl_orders.id_order) as folio"),
                 'tbl_orders.problem_description',
@@ -415,10 +485,10 @@ class OrdenesRepository
                 'tbl_orders.start_date',
                 'tbl_orders.end_date',
                 'tbl_orders.order_folio',
-                'cat_areas.area',
+                DB::raw("COALESCE(cat_areas.area, 'Mantenimiento General') as area"),
                 'cat_departaments.Departament_ES',
-                'cat_machines.cat_machines',
-                'tbl_machines.machines',
+                DB::raw("COALESCE(cat_machines.cat_machines, 'N/A') as cat_machines"),
+                DB::raw("COALESCE(tbl_machines.machines, 'N/A') as machines"),
                 'tbl_employee.Name',
                 'tbl_employee.busines_mail',
                 'cat_type_maintenances.type_maintenances',
@@ -426,10 +496,10 @@ class OrdenesRepository
                 'cat_status_order.status',
                 'cat_priority.priority'
             )
-            ->join('cat_areas',             'cat_areas.id_area',                          '=', 'tbl_orders.id_area')
+            ->leftJoin('cat_areas',         'cat_areas.id_area',                          '=', 'tbl_orders.id_area')
             ->join('cat_status_order',      'cat_status_order.id_status_order',           '=', 'tbl_orders.id_status_order')
-            ->join('cat_machines',          'cat_machines.id_cat_machines',               '=', 'tbl_orders.id_cat_machines')
-            ->join('tbl_machines',          'tbl_machines.id_machines',                   '=', 'tbl_orders.id_machines')
+            ->leftJoin('cat_machines',      'cat_machines.id_cat_machines',               '=', 'tbl_orders.id_cat_machines')
+            ->leftJoin('tbl_machines',      'tbl_machines.id_machines',                   '=', 'tbl_orders.id_machines')
             ->join('cat_departaments',      'cat_departaments.id_departaments',           '=', 'tbl_orders.id_departaments')
             ->join('tbl_employee',          'tbl_employee.id_employee',                   '=', 'tbl_orders.id_employee')
             ->join('cat_type_maintenances', 'cat_type_maintenances.id_type_maintenances', '=', 'tbl_orders.id_type_maintenances')
@@ -460,4 +530,46 @@ class OrdenesRepository
             'updated_at'           => Carbon::now()
         ]);
     }
+
+    public function obtenerUsuariosPorDepartamento(int $idDepartamento)
+    {
+        return TblUsuarios::join('tbl_employee', 'tbl_employee.id_employee', '=', 'tbl_users.id_employee')
+            ->select(
+                'tbl_users.id_users',
+                'tbl_users.id_departament',
+                'tbl_users.busines_mail',
+                'tbl_employee.Name',
+                'tbl_employee.Paternal',
+                'tbl_employee.Maternal'
+            )
+            ->where('tbl_users.id_departament', $idDepartamento)
+            ->where('tbl_users.active', 1)
+            ->get();
+    }
+
+    public function obtenerCategoriasMaquinaPorArea(int $pkArea)
+    {
+        return DB::table('cat_machines')
+            ->join('tbl_machines', 'tbl_machines.id_cat_machines', '=', 'cat_machines.id_cat_machines')
+            ->where('tbl_machines.id_area', $pkArea)
+            ->where('cat_machines.active', 1)
+            ->select('cat_machines.id_cat_machines', 'cat_machines.cat_machines')
+            ->distinct()
+            ->orderBy('cat_machines.cat_machines', 'asc')
+            ->get();
+    }
+
+    public function obtenerCategoriasMaquinaPorIds(array $idsCategorias)
+    {
+        if (empty($idsCategorias)) {
+            return collect([]);
+        }
+
+        return DB::table('cat_machines')
+            ->where('active', 1)
+            ->whereIn('id_cat_machines', $idsCategorias)
+            ->select('id_cat_machines', 'cat_machines')
+            ->orderBy('id_cat_machines', 'asc')
+            ->get();
+    } 
 }

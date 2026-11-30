@@ -16,11 +16,12 @@ class UsuariosRepository
     public function registrarUsuario(array $usuario)
     {
         $registro = new TblUsuarios();
-        $registro->id_rol_users = $usuario['id_rol_users'];
-        $registro->id_employee  = $usuario['id_employee'];
-        $registro->busines_mail = $usuario['busines_mail'];
-        $registro->password     = $usuario['password']; // Recibe el hash desde el Service
-        $registro->active       = 1;
+        $registro->id_rol_users    = $usuario['id_rol_users'];
+        $registro->id_employee     = $usuario['id_employee'];
+        $registro->id_departament  = $usuario['id_departament'];
+        $registro->busines_mail    = $usuario['busines_mail'];
+        $registro->password        = $usuario['password']; 
+        $registro->active          = 1;
         $registro->save();
     
         return $registro->id_users;
@@ -32,6 +33,9 @@ class UsuariosRepository
             'cat_roles.roles as rol',
             'tbl_employee.name as empleado',
             'tbl_users.busines_mail',
+            'tbl_users.id_departament',
+            'cat_departaments.Departament_ES',
+            'cat_departaments.Acronym',
             'tbl_users.password',
             'tbl_users.active',
             DB::raw("
@@ -43,6 +47,7 @@ class UsuariosRepository
         )
         ->join('cat_roles', 'cat_roles.id_roles', '=', 'tbl_users.id_rol_users')
         ->join('tbl_employee', 'tbl_employee.id_employee', '=', 'tbl_users.id_employee')
+        ->leftJoin('cat_departaments', 'cat_departaments.id_departaments', '=', 'tbl_users.id_departament')
         ->get();
     }
     
@@ -51,6 +56,7 @@ class UsuariosRepository
             'id_users',
             'id_rol_users',
             'id_employee',
+            'id_departament',
             'busines_mail',
             'password',
             'active'
@@ -62,9 +68,10 @@ class UsuariosRepository
     public function actualizarUsuario(int $id, array $usuario) {
         $actualizar = TblUsuarios::findOrFail($id);
 
-        $actualizar->id_rol_users = $usuario['id_rol_users'];
-        $actualizar->id_employee  = $usuario['id_employee'];
-        $actualizar->busines_mail = $usuario['busines_mail'];
+        $actualizar->id_rol_users   = $usuario['id_rol_users'];
+        $actualizar->id_employee    = $usuario['id_employee'];
+        $actualizar->id_departament = $usuario['id_departament'];
+        $actualizar->busines_mail   = $usuario['busines_mail'];
         
         if (!empty($usuario['password'])) {
             $actualizar->password = $usuario['password']; 
@@ -131,7 +138,18 @@ class UsuariosRepository
         $session = DB::table('tbl_sessions')->where('token', $tokenHash)->first();
         if (!$session) return null;
 
-        $user = DB::table('tbl_users')->where('id_users', $session->id_users)->first();
+        $user = DB::table('tbl_users')
+            ->leftJoin('tbl_employee', 'tbl_employee.id_employee', '=', 'tbl_users.id_employee')
+            ->select(
+                'tbl_users.id_users',
+                'tbl_users.id_rol_users',
+                'tbl_users.id_employee',
+                'tbl_users.id_departament',
+                DB::raw("CONCAT_WS(' ', tbl_employee.Name, tbl_employee.Paternal, tbl_employee.Maternal) AS nombre_empleado")
+            )
+            ->where('tbl_users.id_users', $session->id_users)
+            ->first();
+
         if (!$user) return null;
 
         $permisos = DB::table('tbl_user_permissions')
@@ -141,8 +159,12 @@ class UsuariosRepository
             ->toArray();
 
         return [
-            'id_rol_users' => $user->id_rol_users,
-            'permisos'     => $permisos
+            'id_users'        => $user->id_users,
+            'id_rol_users'    => $user->id_rol_users,
+            'id_employee'     => $user->id_employee,
+            'id_departament'  => $user->id_departament,
+            'nombre_empleado' => trim((string)$user->nombre_empleado),
+            'permisos'        => $permisos
         ];
     }
 }

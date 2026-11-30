@@ -47,6 +47,20 @@
                     </div>
                 </ng-container>
 
+                <ng-container *ngIf="tienePermiso('gestionar_empleados')">
+                    <!-- Empleados -->
+                    <a class="nav-link collapsed text-white" href="#" data-bs-toggle="collapse" data-bs-target="#collapseEmpleados">
+                        <i class="bi bi-person-badge-fill"></i>&nbsp; Empleados
+                        <div class="sb-sidenav-collapse-arrow"><i class="bi bi-caret-down"></i></div>
+                    </a>
+                    <div class="collapse" id="collapseEmpleados" data-bs-parent="#sidenavAccordion">
+                        <nav class="sb-sidenav-menu-nested nav">
+                            <a class="nav-link cursor-pointer text-white" (click)="abrirModalRegistrarEmpleado()">Registrar Empleado</a>
+                            <a class="nav-link cursor-pointer text-white" routerLink="consultar-empleado">Consultar Empleados</a>
+                        </nav>
+                    </div>
+                </ng-container>
+                
                 <!-- Resto de Catálogos -->
                 <ng-container *ngIf="tienePermiso('gestionar_catalogos')">
                     

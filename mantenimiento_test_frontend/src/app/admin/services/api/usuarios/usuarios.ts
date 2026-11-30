@@ -35,6 +35,10 @@ export class UsuariosService {
     return this.http.get<any>(`${api}/usuarios/obtenerRecursosRegistroUsuario`);
   }
 
+  public obtenerEmpleadosPorDepartamento(idDepartamento: number): Observable<any> {
+    return this.http.get<any>(`${api}/usuarios/obtenerEmpleadosPorDepartamento/${idDepartamento}`);
+  }
+
   // --- NUEVO MÉTODO PARA CONSULTAR PERMISOS DEL USUARIO EN SESIÓN ---
   public obtenerPermisosUsuarioActual(): Observable<any> {
       return this.http.get<any>(`${api}/usuarios/obtenerPermisosUsuarioActual`);
@@ -43,4 +47,5 @@ export class UsuariosService {
   public cerrarSesion(): Observable<any> {
       return this.http.post<any>(`${api}/usuarios/cerrarSesion`, {});
   }
+
 }

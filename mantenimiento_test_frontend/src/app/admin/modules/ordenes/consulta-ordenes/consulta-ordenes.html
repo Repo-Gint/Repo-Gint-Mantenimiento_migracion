@@ -4,12 +4,14 @@
         <div>
             <div class="d-flex align-items-center gap-2 mb-1">
                 <h1 class="h3 fw-bold text-dark mb-0">Ordenes</h1>
-                <span class="badge badge-pill-light">Mantenimiento General</span>
+                <span class="badge badge-pill-light">
+                    {{ esVistaCalendarioPreventivo ? 'Calendario Preventivo' : (esVistaSinMaquina ? 'Mantenimiento General' : 'Mantenimiento y Maquinaria') }}
+                </span>
             </div>
             <nav>
                 <ol class="breadcrumb mb-0 bg-transparent p-0 small">
                     <li class="breadcrumb-item text-muted">Ordenes</li>
-                    <li class="breadcrumb-item active text-primary">Consulta Órdenes</li>
+                    <li class="breadcrumb-item active text-primary">Consulta Ordenes</li>
                 </ol>
             </nav>
         </div>
@@ -25,7 +27,7 @@
         <div class="col-xl-3 col-md-6">
             <div class="metric-card-light p-3 shadow-sm">
                 <div class="d-flex justify-content-between align-items-start mb-2">
-                    <span class="text-muted small text-uppercase fw-semibold">Total de Órdenes</span>
+                    <span class="text-muted small text-uppercase fw-semibold">Total de Ordenes</span>
                     <div class="metric-icon-box bg-primary-subtle text-primary">
                         <i class="bi bi-file-earmark-text"></i>
                     </div>
@@ -48,17 +50,24 @@
         </div>
     </div>
 
-    <!-- Filters Bar Card con Buscador Animado -->
+    <!-- Filters Bar Card -->
     <div class="filter-light-card p-3 mb-4 shadow-sm">
         <div class="row align-items-end g-3">
-            <!-- Filtro Área -->
-            <div class="col-md-3">
+
+            <!-- Filtro Área (Solo Administrador y Técnico) -->
+            <div class="col-md-2" *ngIf="esAdminOTecnico">
                 <label class="form-label-light">Área:</label>
                 <div class="dropdown custom-dropdown w-100">
                     <button class="form-select form-select-sm text-start d-flex justify-content-between align-items-center shadow-none custom-select-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <span class="text-truncate">{{ getAreaNombre(id_area) || 'Selecciona una opción' }}</span>
+                        <span class="text-truncate">{{ getAreaNombre(id_area) }}</span>
                     </button>
                     <div class="dropdown-menu w-100 p-2 shadow-lg border-0 rounded-3" style="max-height: 250px; overflow-y: auto;">
+                        <div class="form-check custom-radio-item py-2 px-3 my-1 rounded-2">
+                            <input class="form-check-input" type="radio" name="area" [value]="0" [(ngModel)]="id_area" (change)="busquedaFiltros()" id="areaTodas">
+                            <label class="form-check-label text-dark ms-2 w-100 fw-medium" for="areaTodas" style="cursor: pointer;">
+                                Todas las áreas
+                            </label>
+                        </div>
                         <div *ngFor="let area of listaAreas" class="form-check custom-radio-item py-2 px-3 my-1 rounded-2">
                             <input class="form-check-input" type="radio" name="area" [value]="area.id_area" [(ngModel)]="id_area" (change)="busquedaFiltros()" id="area{{area.id_area}}">
                             <label class="form-check-label text-dark ms-2 w-100 fw-medium" for="area{{area.id_area}}" style="cursor: pointer;">
@@ -69,8 +78,32 @@
                 </div>
             </div>
 
+            <!-- Filtro Tipo de Orden / Categoría (Solo Administrador y Técnico) -->
+            <div class="col-md-3" *ngIf="esAdminOTecnico">
+                <label class="form-label-light">Tipo de Orden:</label>
+                <div class="dropdown custom-dropdown w-100">
+                    <button class="form-select form-select-sm text-start d-flex justify-content-between align-items-center shadow-none custom-select-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="text-truncate">{{ getTipoOrdenNombre(id_tipo_orden) }}</span>
+                    </button>
+                    <div class="dropdown-menu w-100 p-2 shadow-lg border-0 rounded-3" style="max-height: 250px; overflow-y: auto;">
+                        <div class="form-check custom-radio-item py-2 px-3 my-1 rounded-2">
+                            <input class="form-check-input" type="radio" name="tipoOrden" [value]="0" [(ngModel)]="id_tipo_orden" (change)="busquedaFiltros()" id="tipoOrdenTodos">
+                            <label class="form-check-label text-dark ms-2 w-100 fw-medium" for="tipoOrdenTodos" style="cursor: pointer;">
+                                Todos los tipos
+                            </label>
+                        </div>
+                        <div *ngFor="let tipo of listaTiposOrden" class="form-check custom-radio-item py-2 px-3 my-1 rounded-2">
+                            <input class="form-check-input" type="radio" name="tipoOrden" [value]="tipo.id_type_orders" [(ngModel)]="id_tipo_orden" (change)="busquedaFiltros()" id="tipoOrden{{tipo.id_type_orders}}">
+                            <label class="form-check-label text-dark ms-2 w-100 fw-medium" for="tipoOrden{{tipo.id_type_orders}}" style="cursor: pointer;">
+                                {{ tipo.type_orders }}
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Filtro Status -->
-            <div class="col-md-3">
+            <div [ngClass]="esAdminOTecnico ? 'col-md-2' : 'col-md-4'">
                 <label class="form-label-light">Status:</label>
                 <div class="dropdown custom-dropdown w-100">
                     <button class="form-select form-select-sm text-start d-flex justify-content-between align-items-center shadow-none custom-select-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -88,21 +121,23 @@
             </div>
 
             <!-- Buscador -->
-            <div class="col-md-3">
+            <div [ngClass]="esAdminOTecnico ? 'col-md-3' : 'col-md-5'">
                 <label class="form-label-light">Buscar:</label>
                 <div class="input-group input-group-sm search-animated-box">
                     <span class="input-group-text bg-transparent border-end-0 text-muted ps-3">
                         <i class="bi bi-search"></i>
                     </span>
-                    <input type="text" class="form-control border-start-0 shadow-none bg-transparent ps-2" placeholder="Folio, máquina, técnico..." [(ngModel)]="textoBusqueda" (input)="paginaActual = 1">
-                    <button *ngIf="textoBusqueda" class="btn btn-link text-muted border-0 text-decoration-none pe-3" type="button" (click)="textoBusqueda = ''">
+                    <input type="text" class="form-control border-start-0 shadow-none bg-transparent ps-2"
+                           [placeholder]="esVistaSinMaquina ? 'Folio, solicitante, prioridad...' : 'Folio, máquina, técnico...'"
+                           [(ngModel)]="textoBusqueda" (input)="onBuscarInput()">
+                    <button *ngIf="textoBusqueda" class="btn btn-link text-muted border-0 text-decoration-none pe-3" type="button" (click)="limpiarBusqueda()">
                         <i class="bi bi-x-circle-fill"></i>
                     </button>
                 </div>
             </div>
 
             <!-- Botón Exportar -->
-            <div class="col-md-3 d-flex justify-content-md-end">
+            <div [ngClass]="esAdminOTecnico ? 'col-md-2' : 'col-md-3'" class="d-flex justify-content-md-end">
                 <button class="btn btn-success btn-sm px-4 shadow-sm w-100">
                     <i class="bi bi-file-earmark-excel me-1"></i> Exportar
                 </button>
@@ -110,12 +145,37 @@
         </div>
     </div>
 
+    <!-- Vista Calendario Preventivo (Solo Administrador / Técnico al seleccionar Preventivo) -->
+    <div class="table-light-card shadow-sm p-4 mb-4" *ngIf="esVistaCalendarioPreventivo">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pb-3 mb-3 border-bottom">
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-success rounded-pill p-1"><i class="bi bi-calendar-event fs-xxs"></i></span>
+                <h6 class="text-dark mb-0 fw-bold">CALENDARIO DE MANTENIMIENTOS PREVENTIVOS</h6>
+                <span class="badge bg-light text-muted small px-2 border">{{ ordenesFiltradas.length }} programados</span>
+            </div>
+            <div class="d-flex align-items-center gap-3 small">
+                <span class="d-flex align-items-center gap-1">
+                    <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #198754;"></span>
+                    Con fecha de entrega
+                </span>
+                <span class="d-flex align-items-center gap-1">
+                    <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #fd7e14;"></span>
+                    Sin fecha asignada (fecha solicitud)
+                </span>
+            </div>
+        </div>
+
+        <full-calendar [options]="calendarOptions"></full-calendar>
+    </div>
+
     <!-- Table Container Card -->
-    <div class="table-light-card shadow-sm">
+    <div class="table-light-card shadow-sm" *ngIf="!esVistaCalendarioPreventivo">
         <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2 bg-white">
             <div class="d-flex align-items-center gap-2">
                 <span class="badge bg-primary rounded-pill p-1"><i class="bi bi-circle-fill fs-xxs"></i></span>
-                <h6 class="text-dark mb-0 fw-bold">ÓRDENES DE TRABAJO ACTIVAS</h6>
+                <h6 class="text-dark mb-0 fw-bold">
+                    {{ esVistaSinMaquina ? 'ÓRDENES DE MANTENIMIENTO GENERAL' : 'ÓRDENES DE TRABAJO ACTIVAS' }}
+                </h6>
                 <span class="badge bg-light text-muted small px-2 border">{{ ordenesFiltradas.length }} resultados</span>
             </div>
         </div>
@@ -125,13 +185,14 @@
                 <thead>
                     <tr class="table-light-header">
                         <th class="ps-3 text-start">FOLIO</th>
-                        <th class="text-start">MÁQUINA</th>
+                        <th class="text-start" *ngIf="!esVistaSinMaquina">MÁQUINA</th>
                         <th>DEPARTAMENTO</th>
-                        <th>ÁREA</th>
+                        <th *ngIf="!esVistaSinMaquina">ÁREA</th>
                         <th>SOLICITANTE</th>
                         <th>TIPO MANTENIMIENTO</th>
                         <th>TIPO ORDEN</th>
                         <th>PRIORIDAD</th>
+                        <th>FECHA Y HORA</th>
                         <th class="pe-3">ACCIONES</th>
                     </tr>
                 </thead>
@@ -140,12 +201,12 @@
                         <td class="ps-3 text-start fw-bold text-primary">
                             <i class="bi bi-file-text me-1 text-secondary"></i> {{ orden.folio }}
                         </td>
-                        <td class="text-start">
+                        <td class="text-start" *ngIf="!esVistaSinMaquina">
                             <div class="fw-semibold text-dark">{{ orden.machines }}</div>
                             <small class="text-muted">SN: Gen-Machine</small>
                         </td>
                         <td><span class="text-secondary">{{ orden.Departament_ES }}</span></td>
-                        <td>
+                        <td *ngIf="!esVistaSinMaquina">
                             <span class="badge bg-light border text-dark px-2 py-1">
                                 <i class="bi bi-geo-alt me-1 text-primary"></i> {{ orden.area }}
                             </span>
@@ -171,6 +232,11 @@
                                 {{ orden.priority }}
                             </span>
                         </td>
+                        <td>
+                            <span class="text-secondary">
+                                {{ id_status == 1 ? orden.created_at : (id_status == 4 ? orden.end_date : orden.start_date) }}
+                            </span>
+                        </td>
                         <td class="pe-3">
                             <div class="d-flex justify-content-center gap-1">
                                 <!-- Descargar PDF -->
@@ -182,15 +248,9 @@
                                 <button class="btn-action-light btn-edit-light" (click)="abrirModalRegistrarOrdenes(orden.id_order)" title="Editar Orden">
                                     <i class="bi bi-pencil"></i>
                                 </button>
-                                
-                                <!-- Cancelar -->
-                                <button class="btn-action-light btn-delete-light" (click)="cancelarOrden(orden.id_order)" title="Cancelar Orden">
-                                    <i class="bi bi-x-lg"></i>
-                                </button>
 
-                               <!-- Columna de Acción Eliminar dentro de tu *ngFor / @for -->
-                                <button [id]="'btnDelete_' + orden.id_order" class="del-btn" type="button" aria-label="Eliminar orden"(click)="eliminarOrden(orden.id_order)">
-
+                                <!-- Eliminar -->
+                                <button [id]="'btnDelete_' + orden.id_order" class="del-btn" type="button" aria-label="Eliminar orden" (click)="eliminarOrden(orden.id_order)">
                                   <svg class="del-btn__icon" viewBox="0 0 48 48" width="48px" height="48px" aria-hidden="true">
                                     <clipPath [id]="'can-clip-' + orden.id_order">
                                       <rect class="del-btn__icon-can-fill" x="5" y="24" width="14" height="11"></rect>
@@ -209,7 +269,6 @@
                                       </g>
                                     </g>
                                   </svg>
-                              
                                   <span class="del-btn__letters" aria-hidden="true">
                                     <span class="del-btn__letter-box"><span class="del-btn__letter">B</span></span>
                                     <span class="del-btn__letter-box"><span class="del-btn__letter">o</span></span>
@@ -228,7 +287,7 @@
                         </td>
                     </tr>
                     <tr *ngIf="ordenesPaginadas.length === 0">
-                        <td colspan="9" class="text-center py-5 text-muted">
+                        <td [attr.colspan]="esVistaSinMaquina ? 8 : 10" class="text-center py-5 text-muted">
                             <i class="bi bi-folder2-open fs-1 d-block mb-2 text-secondary opacity-50"></i>
                             No se encontraron órdenes con los filtros o búsqueda especificada.
                         </td>
@@ -261,7 +320,7 @@
     </div>
 </div>
 
-<!-- ================= MODAL DE DESCARGA DE PDF CON ANIMACIÓN DEL CAMIÓIN ================= -->
+<!-- ================= MODAL DE DESCARGA DE PDF CON ANIMACIÓN DEL CAMIÓN ================= -->
 <div class="modal fade" id="modalDescargaPdf" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg modal-truck-content">

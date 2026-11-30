@@ -56,19 +56,14 @@ export class ConsultaDepartamentos implements OnInit, OnDestroy {
   public async obtenerListaDepartamentos(): Promise<any> {
     try {
       const respuesta: any = await this.departamentos.obtenerListaDepartamentos().toPromise();
-      
-      // Mapeamos los datos reales del backend asegurando las propiedades 'activo' y 'estado'
       this.datosTabla = (respuesta.departaments || []).map((dep: any) => ({
         ...dep,
         activo: Number(dep.Active) === 1,
         estado: Number(dep.Active) === 1 ? 'Activo' : 'Inactivo'
       }));
-
-      // Asignamos las métricas reales enviadas desde el backend
       if (respuesta.metricas) {
         this.metricas = respuesta.metricas;
       }
-
       this.ch.markForCheck();
     } catch (error) {
       this.datosTabla = [];

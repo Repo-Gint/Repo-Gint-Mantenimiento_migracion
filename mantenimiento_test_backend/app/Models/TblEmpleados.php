@@ -13,13 +13,11 @@ class TblEmpleados extends Model {
 
     protected $fillable = [
         'id_employee',
-        'id_payroll',
         'id_departament',
-        'Code',
-        'Name',
-        'Paternal',
-        'Maternal',
-        'Photo',
+        'slug',
+        'name',
+        'paternal',
+        'maternal',
         'busines_mail',
         'active'
     ];

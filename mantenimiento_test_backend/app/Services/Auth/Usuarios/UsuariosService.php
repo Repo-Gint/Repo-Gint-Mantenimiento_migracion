@@ -2,6 +2,7 @@
 
 namespace App\Services\Auth\Usuarios;
 
+use App\Repositories\Admin\Catalogos\DepartamentosRepository;
 use App\Repositories\Auth\Usuarios\UsuariosRepository;
 use Illuminate\Support\Str;
 use App\Repositories\Admin\Catalogos\EmpleadosRepository;
@@ -9,31 +10,36 @@ use App\Repositories\Admin\Catalogos\RolesRepository;
 
 class UsuariosService
 {
-    protected UsuariosRepository  $usuariosRepository;
-    protected RolesRepository     $rolesRepository;
-    protected EmpleadosRepository $empleadosRepository;
+    protected UsuariosRepository      $usuariosRepository;
+    protected DepartamentosRepository $departamentosRepository;
+    protected RolesRepository         $rolesRepository;
+    protected EmpleadosRepository     $empleadosRepository;
 
     public function __construct(
-        UsuariosRepository  $UsuariosRepository,
-        RolesRepository     $RolesRepository,
-        EmpleadosRepository $EmpleadosRepository
+        UsuariosRepository      $UsuariosRepository,
+        DepartamentosRepository $DepartamentosRepository,
+        RolesRepository         $RolesRepository,
+        EmpleadosRepository     $EmpleadosRepository
     ) {
-        $this->usuariosRepository  = $UsuariosRepository;
-        $this->rolesRepository     = $RolesRepository;
-        $this->empleadosRepository = $EmpleadosRepository;
+        $this->usuariosRepository      = $UsuariosRepository;
+        $this->departamentosRepository = $DepartamentosRepository;
+        $this->rolesRepository         = $RolesRepository;
+        $this->empleadosRepository     = $EmpleadosRepository;
     }
 
     public function obtenerRecursosRegistroUsuario() {
-        $rol      = $this->rolesRepository->obtenerListaRoles();
-        $empleado = $this->empleadosRepository->obtenerListaEmpleados();
-        $permisos = $this->usuariosRepository->obtenerTodosPermisos();
+        $rol          = $this->rolesRepository->obtenerListaRoles();
+        $departamento = $this->departamentosRepository->obtenerListaDepartamentos();
+        $empleado     = $this->empleadosRepository->obtenerListaEmpleados();
+        $permisos     = $this->usuariosRepository->obtenerTodosPermisos();
 
         return response()->json([
             'mensaje'  => 'Se obtuvo los recursos correctamente',
             'recursos' => [
-                'listaRol'      => $rol,
-                'listaempleado' => $empleado,
-                'listaPermisos' => $permisos
+                'listaRol'          => $rol,
+                'listadepartamento' => $departamento,
+                'listaempleado'     => $empleado,
+                'listaPermisos'     => $permisos
             ]
         ]);
     }
@@ -196,5 +202,15 @@ class UsuariosService
         }
 
         return response()->json($datos);
+    }
+
+    public function obtenerEmpleadosPorDepartamento(int $idDepartamento)
+    {
+        $empleados = $this->empleadosRepository->obtenerEmpleadosPorDepartamento($idDepartamento);
+
+        return response()->json([
+            'empleados' => $empleados,
+            'mensaje'   => 'Se obtuvieron los empleados del departamento correctamente'
+        ]);
     }
 }

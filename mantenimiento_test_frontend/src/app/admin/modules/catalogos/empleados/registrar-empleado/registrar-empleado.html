@@ -1,0 +1,83 @@
+<div class="modal-body dashboard p-4">
+    <!-- Header Corporativo Estilo MES/SCADA -->
+    <div class="d-flex align-items-center mb-4 pb-3 border-bottom">
+        <div class="bg-primary bg-opacity-10 text-primary p-3 rounded-3 me-3 fs-4">
+            <i class="bi bi-person-badge"></i>
+        </div>
+        <div>
+            <div class="text-uppercase text-muted fw-bold small tracking-wider">
+                MÓDULO DE EMPLEADO
+            </div>
+            <h4 class="fw-bold text-dark mb-1">
+                {{ pkEmpleado == null || pkEmpleado === 0 ? 'Registrar' : 'Actualizar' }} empleado
+            </h4>
+            <p class="text-muted small mb-0">
+                Configuración de datos nominales y asignación de departamento.
+            </p>
+        </div>
+    </div>
+
+    <form [formGroup]="formEmpleado" class="row g-3" autocomplete="off">
+
+        <div class="col-lg-6">
+            <label for="id_departament" class="form-label fw-bold text-dark small">Departamento: <span class="text-danger">*</span></label>
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-building"></i></span>
+                <select id="id_departament" class="form-select form-select-sm border-start-0 shadow-none" formControlName="id_departament">
+                    <option [ngValue]="''">Selecciona un departamento</option>
+                    <option *ngFor="let depto of listadepartamento" [ngValue]="depto.id_departaments">
+                        {{ depto.Departament_ES }}
+                    </option>
+                </select>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <label for="slug" class="form-label fw-bold text-dark small">Abreviatura: <span class="text-danger">*</span></label>
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-hdd-network"></i></span>
+                <input id="slug" type="text" class="form-control form-control-sm border-start-0 shadow-none" placeholder="Identificador nominal" formControlName="slug">
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <label for="name" class="form-label fw-bold text-dark small">Nombre: <span class="text-danger">*</span></label>
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-tag"></i></span>
+                <input id="name" type="text" class="form-control form-control-sm border-start-0 shadow-none" placeholder="Escribe el nombre" formControlName="name">
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <label for="paternal" class="form-label fw-bold text-dark small">Apellido Paterno: <span class="text-danger">*</span></label>
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-box"></i></span>
+                <input id="paternal" type="text" class="form-control form-control-sm border-start-0 shadow-none" placeholder="Escribe el apellido paterno" formControlName="paternal">
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <label for="maternal" class="form-label fw-bold text-dark small">Apellido Materno: <span class="text-danger">*</span></label>
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-calendar-event"></i></span>
+                <input id="maternal" type="text" class="form-control form-control-sm border-start-0 shadow-none" placeholder="Escribe el apellido materno" formControlName="maternal">
+            </div>
+        </div>
+
+    </form>
+</div>
+
+<div class="modal-footer bg-light px-4 py-3 d-flex justify-content-between align-items-center">
+    <span class="text-muted small">Campos marcados con <span class="text-danger">*</span> son obligatorios</span>
+    <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-outline-secondary px-3 transition-all hover-scale" (click)="cerrarModal()">
+            {{ cambiosForm || (pkEmpleado != null && pkEmpleado !== 0) ? 'Cancelar' : 'Cerrar' }}
+        </button>
+        <button *ngIf="pkEmpleado == null || pkEmpleado === 0" class="btn btn-sm btn-primary px-4 fw-medium shadow-sm transition-all hover-scale d-flex align-items-center gap-1" (click)="registrarEmpleado()">
+            <i class="bi bi-check-lg"></i> Registrar empleado
+        </button> 
+        <button *ngIf="pkEmpleado != null && pkEmpleado !== 0" class="btn btn-sm btn-warning px-4 fw-medium shadow-sm text-dark transition-all hover-scale d-flex align-items-center gap-1" (click)="actualizarEmpleado()">
+            <i class="bi bi-arrow-repeat"></i> Actualizar empleado
+        </button>
+    </div>
+</div>

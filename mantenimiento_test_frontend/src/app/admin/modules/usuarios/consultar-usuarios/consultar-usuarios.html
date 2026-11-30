@@ -125,11 +125,13 @@
                             {{ usuario.busines_mail }}
                         </td>
                         <td>
-                            <div class="text-dark fw-medium small">Tecnología & Procesos</div>
-                            <small class="text-muted">Sede Central / NAVE-1</small>
+                            <div class="text-dark fw-medium small">
+                                <i class="bi bi-building text-primary me-1"></i>
+                                {{ usuario.Departament_ES || 'Sin departamento asignado' }}
+                            </div>
+                            <small class="text-muted font-monospace">{{ usuario.Acronym || 'N/A' }} • NAVE-1</small>
                         </td>
                         <td>
-                            <!-- Solo "En sesión activa" sin IP -->
                             <div class="text-success fw-medium small d-flex align-items-center gap-1">
                                 <span class="badge bg-success rounded-pill p-1 fs-xxs"></span> En sesión activa
                             </div>

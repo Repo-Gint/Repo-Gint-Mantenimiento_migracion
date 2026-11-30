@@ -1,80 +1,43 @@
-<style>
-    /* Reset Base */
-    body { margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
-    .wrapper { width: 100%; background-color: #f8fafc; padding: 40px 10px; }
-    
-    /* Contenedor Principal */
-    .main-card { max-width: 650px; width: 100%; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; border-collapse: collapse; box-shadow: 0 8px 20px rgba(0,0,0,0.04); }
+@php
+return [
+    'body'          => "margin: 0; padding: 0; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; color: #1e293b;",
+    'wrapper'       => "width: 100%; background-color: #f1f5f9; padding: 36px 12px;",
+    'main_card'     => "max-width: 640px; width: 100%; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; border-collapse: separate; overflow: hidden; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);",
 
-    /* Encabezado */
-    .header { background-color: #4a65e6; padding: 25px 30px; border-top-left-radius: 12px; border-top-right-radius: 12px; }
-    .header-subtitle { margin: 0; font-size: 11px; color: #e2e8f0; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; }
-    .header-title { margin: 5px 0 0 0; color: #ffffff; font-size: 22px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase; }
+    // Header
+    'header'        => "background-color: #0f172a; background-image: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); padding: 28px 32px; border-bottom: 4px solid #3b82f6;",
+    'subtitle'      => "margin: 0 0 6px 0; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #93c5fd;",
+    'title'         => "margin: 0; font-size: 22px; font-weight: 800; color: #ffffff; letter-spacing: -0.3px;",
 
-    /* Estatus Badges */
-    .badge-wrapper { border-radius: 20px; padding: 6px 16px; }
-    .badge-text { font-weight: bold; font-size: 12px; text-transform: uppercase; }
-    .bg-success { background-color: #22c55e; color: #ffffff; }
-    .bg-warning { background-color: #f59e0b; color: #ffffff; }
-    .bg-danger { background-color: #ef4444; color: #ffffff; }
+    // Textos
+    'content_pad'   => "padding: 32px 32px 20px 32px;",
+    'greeting'      => "margin: 0 0 8px 0; font-size: 17px; font-weight: 700; color: #0f172a;",
+    'intro'         => "margin: 0; font-size: 15px; line-height: 1.6; color: #475569;",
+    'text_primary'  => "color: #2563eb; font-weight: 700;",
+    'text_dark'     => "color: #0f172a; font-weight: 700;",
 
-    /* Textos Generales */
-    .content-section { padding: 30px; }
-    .greeting { margin: 0 0 10px 0; font-size: 17px; color: #1e293b; font-weight: bold; }
-    .intro-text { margin: 0; font-size: 15px; color: #475569; line-height: 1.6; }
-    .text-primary { color: #2563eb; font-weight: bold; }
-    .text-dark { color: #0f172a; font-weight: bold; }
+    // Contenedores de datos
+    'section_pad'   => "padding: 0 32px 20px 32px;",
+    'tech_box'      => "width: 100%; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px;",
+    'card_inner'    => "background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; vertical-align: top;",
+    'card_label'    => "margin: 0 0 5px 0; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: #64748b;",
+    'card_value'    => "margin: 0; font-size: 14.5px; font-weight: 700; color: #0f172a;",
+    'card_value_lg' => "margin: 0; font-size: 17px; font-weight: 900; color: #0f172a;",
+    'message_box'   => "background-color: #eff6ff; border-left: 4px solid #2563eb; border-radius: 6px; padding: 16px 18px;",
+    'text_content'  => "margin: 0; font-size: 13.5px; line-height: 1.6; color: #1e293b;",
 
-    /* Detalles Técnicos (Caja Gris) */
-    .tech-box-container { padding: 0 30px 20px 30px; }
-    .tech-box { background-color: #f1f5f9; padding: 20px; border-radius: 8px; width: 100%; }
-    
-    /* Tarjetas internas */
-    .card-inner { background-color: #ffffff; padding: 18px; border-radius: 6px; border: 1px solid #e2e8f0; vertical-align: top; }
-    .card-label { margin: 0 0 5px 0; font-size: 10px; color: #64748b; font-weight: bold; text-transform: uppercase; }
-    .card-value { margin: 0; font-size: 15px; color: #0f172a; font-weight: bold; }
-    .card-value-lg { margin: 0; font-size: 18px; color: #0f172a; font-weight: 900; }
-    
-    .tag-approved { background-color: #dcfce7; color: #166534; padding: 4px 8px; border-radius: 4px; font-size: 9px; margin-left: 5px; vertical-align: middle; }
-    .text-iva { font-size: 11px; font-weight: normal; color: #94a3b8; }
-    .text-content { background-color: #f8fafc; padding: 12px 15px; border-radius: 6px; font-size: 13.5px; color: #334155; line-height: 1.5; margin-top: 10px;}
+    // Badges
+    'tag_approved'  => "background-color: #dcfce7; color: #166534; padding: 2px 6px; border-radius: 4px; font-size: 9px; font-weight: 700; margin-left: 4px;",
+    'diag_banner'   => "width: 100%; background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 14px 18px;",
 
-    /* Banner Diagnóstico */
-    .diag-container { padding: 0 30px 20px 30px; }
-    .banner-diag { background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; padding: 15px 20px; width: 100%; }
-    .diag-title { margin: 0; font-size: 13px; color: #166534; font-weight: bold; }
-    .diag-text { margin: 4px 0 0 0; font-size: 12px; color: #15803d; }
-    .diag-status { float: right; font-weight: 900; color: #14532d; letter-spacing: 1px;}
+    // Botones
+    'cta_box'       => "width: 100%; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 28px 20px; text-align: center;",
+    'btn_primary'   => "display: inline-block; padding: 13px 26px; font-size: 14px; font-weight: 700; color: #ffffff; text-decoration: none; border-radius: 8px;",
+    'btn_reject'    => "display: inline-block; padding: 13px 26px; font-size: 14px; font-weight: 700; color: #dc2626; text-decoration: none; border-radius: 8px;",
 
-    /* Call to Action (ZONA DE BOTONES) */
-    .cta-section { padding: 10px 30px 40px 30px; text-align: center; }
-    .cta-card { width: 100%; border: 1px solid #e2e8f0; border-radius: 8px; padding: 40px 20px; background-color: #ffffff; box-shadow: 0 4px 10px rgba(0,0,0,0.03); }
-    .cta-icon-wrapper { background-color: #e0e7ff; width: 50px; height: 50px; border-radius: 25px; margin: 0 auto 15px auto; line-height: 50px; text-align: center; }
-    .cta-icon { color: #3730a3; font-size: 22px; font-weight: bold; }
-    .cta-title { margin: 0 0 10px 0; font-size: 19px; color: #0f172a; font-weight: 900;}
-    .cta-desc { margin: 0 0 25px 0; font-size: 14px; color: #64748b; line-height: 1.5; }
-
-    /* ---------------------------------------------------- */
-    /* BOTONES BULLETPROOF (La solución a tu imagen) */
-    /* ---------------------------------------------------- */
-    .btn-container { display: inline-block; margin: 0 8px; }
-    
-    /* El padding va en la celda (td), no en el enlace (a) */
-    .btn-accept-cell { background-color: #2f7d32; border-radius: 6px; padding: 14px 28px; }
-    .btn-accept-link { color: #ffffff !important; text-decoration: none; font-weight: bold; font-size: 14px; display: block; }
-    
-    .btn-reject-cell { background-color: #eef2ff; border-radius: 6px; padding: 14px 28px; border: 1px solid #dbeafe; }
-    .btn-reject-link { color: #dc2626 !important; text-decoration: none; font-weight: bold; font-size: 14px; display: block; }
-    /* ---------------------------------------------------- */
-
-    /* Footer Sistema */
-    .footer-system { padding: 0 30px 30px 30px; }
-    .sys-card { background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px 20px; width: 100%; }
-    .sys-text { font-size: 13px; color: #475569; }
-    .sys-link { font-size: 13px; font-weight: bold; color: #2563eb; text-decoration: none; }
-
-    /* Textos Legales */
-    .legal-footer { max-width: 650px; margin: 25px auto 0 auto; text-align: left; padding: 0 10px; }
-    .legal-text { font-size: 10px; color: #94a3b8; line-height: 1.6; }
-    .legal-strong { color: #64748b; font-weight: bold; }
-</style>
+    // Footers
+    'sys_card'      => "width: 100%; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 18px;",
+    'legal_footer'  => "max-width: 640px; width: 100%; margin: 20px auto 0 auto; text-align: center; padding: 0 16px;",
+    'legal_text'    => "font-size: 11px; color: #64748b; line-height: 1.6;",
+];
+@endphp

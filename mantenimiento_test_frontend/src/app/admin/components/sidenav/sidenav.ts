@@ -14,6 +14,7 @@ import { RegistrarCatmaquina } from '../../modules/catalogos/catmaquinas/registr
 import { RegistrarMonedas } from '../../modules/catalogos/monedas/registrar-monedas/registrar-monedas';
 import { RegistrarTipoMantenimiento } from '../../modules/catalogos/tipo-mantenimiento/registrar-tipo-mantenimiento/registrar-tipo-mantenimiento';
 import { RegistrarTipoOrden } from '../../modules/catalogos/tipo-orden/registrar-tipo-orden/registrar-tipo-orden';
+import { RegistrarEmpleado } from '../../modules/catalogos/empleados/registrar-empleado/registrar-empleado';
 
 @Component({
   selector: 'app-sidenav',
@@ -104,5 +105,9 @@ export class Sidenav implements OnInit {
 
   protected abrirModalRegistrartipoOrden(): void {
     this.modal.abrirModalConComponente(RegistrarTipoOrden, {}, 'md-modal');
+  }
+
+  protected abrirModalRegistrarEmpleado(): void {
+    this.modal.abrirModalConComponente(RegistrarEmpleado, {}, 'md-modal');
   }
 }

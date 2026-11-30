@@ -14,6 +14,7 @@ use App\Repositories\Admin\Catalogos\TipoMantenimientoRepository;
 use App\Repositories\Admin\Catalogos\TipoOrdenRepository;
 use App\Repositories\Admin\Ordenes\OrdenesRepository;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -86,7 +87,7 @@ class OrdenesService
         return $this->ordenesRepository->verificarPermisoPorUsuarioYSlug((int)$user->id_users, $slug);
     }
 
-    public function obtenerRecursosRegistroOrden()
+    public function obtenerRecursosRegistroOrden(mixed $idUser = null)
     {
         $areas             = $this->areasRepository->obtenerListaAreas();
         $maquinas          = $this->maquinasRepository->obtenerListaMaquinas();
@@ -96,6 +97,19 @@ class OrdenesService
         $tipoOrden         = $this->tipoOrdenRepository->obtenerListaTipoOrden();
         $prioridadOrden    = $this->prioridadOrdenRepository->obtenerListaPrioridadOrden();
         $maquinasCatalogo  = $this->maquinasCatalogoRepository->obtenerListaCatalogoMaquina();
+
+        if ($idUser) {
+            $userRecord = $this->ordenesRepository->obtenerUsuarioPorId((int)$idUser);
+            if ($userRecord && (int)$userRecord->id_rol_users === 1) {
+                $tiposOrdenPermitidos = $this->filtrarTiposOrdenPorDepartamento((int)$userRecord->id_departament, 1);
+
+                if (!empty($tiposOrdenPermitidos)) {
+                    $tipoOrden = collect($tipoOrden)
+                        ->filter(fn($tipo) => in_array((int)$tipo->id_type_orders, $tiposOrdenPermitidos, true))
+                        ->values();
+                }
+            }
+        }
 
         return response()->json([
             'mensaje'  => 'Se obtuvo los recursos correctamente',
@@ -112,36 +126,205 @@ class OrdenesService
         ]);
     }
 
+    public function obtenerEmpleadosPorDepartamento(int $idDepartamento)
+    {
+        $empleados = $this->empleadosRepository->obtenerEmpleadosPorDepartamento($idDepartamento);
+
+        return response()->json([
+            'empleados' => $empleados,
+            'mensaje'   => 'Se obtuvieron los empleados del departamento correctamente'
+        ]);
+    }
+
+    private function filtrarTiposOrdenPorDepartamento(int $idDepartamento, ?int $idRolUsuario = null): array
+    {
+        if (in_array((int)$idRolUsuario, [2, 3], true) || in_array($idDepartamento, [8, 22], true)) {
+            return [];
+        }
+
+        return match ($idDepartamento) {
+            10      => [3, 1],       // Manufactura CNC (Mantenimiento General por defecto + CNC)
+            12      => [3, 2],       // Producción Plástico
+            3       => [3, 5],       // Almacén
+            15, 23  => [3, 2, 5],    // Servicio Técnico
+            9       => [3, 6],       // Servicios Generales
+            default => [3],          // Resto de departamentos (ej. Capital Humano) -> Solo Mantenimiento General
+        };
+    }
+
+    private function normalizarCamposSegunTipoOrden(array $orden, ?int $idRolUsuario = null): array
+    {
+        if ((int)($orden['id_type_orders'] ?? 0) === 3) {
+            $orden['id_area']         = null;
+            $orden['id_cat_machines'] = null;
+            $orden['id_machines']     = null;
+        }
+
+        $esPreventivoPorTipoOrden     = (int)($orden['id_type_orders'] ?? 0) === 7;
+        $esPreventivoPorMantenimiento = false;
+
+        if (!empty($orden['id_type_maintenances'])) {
+            $tipoMant = DB::table('cat_type_maintenances')
+                ->where('id_type_maintenances', (int)$orden['id_type_maintenances'])
+                ->value('type_maintenances');
+
+            $esPreventivoPorMantenimiento = $tipoMant && str_contains(mb_strtolower((string)$tipoMant), 'preventivo');
+        }
+
+        if (!$esPreventivoPorTipoOrden && !$esPreventivoPorMantenimiento) {
+            $orden['delivery_date'] = null;
+        }
+
+        return $orden;
+    }
+
+    private function registrarBitacoraSistemaEnChat(
+        int $idOrder,
+        string $subject,
+        string $content,
+        int $idStatusOrder,
+        ?string $businessMail = null,
+        ?int $idUser = null
+    ): void {
+        $this->ordenesRepository->registrarMensajeOrden([
+            'id_order'         => $idOrder,
+            'id_users'         => $idUser ?: 1,
+            'busines_mail'     => $businessMail ?? config('mail.from.address', 'sistema@localhost'),
+            'remitente_nombre' => 'Sistema de Mantenimiento',
+            'subject'          => $subject,
+            'content'          => $content,
+            'id_status_order'  => $idStatusOrder,
+            'es_admin'         => true,
+        ]);
+    }
+
+    private function construirDatosNotificacionEstatus(
+        int $idOrder,
+        object $ordenInfo,
+        ?object $statusModel,
+        int $idStatusOrder,
+        array $extras = []
+    ): array {
+        $esGeneral   = (int)($ordenInfo->id_type_orders ?? 0) === 3
+            || strtolower(trim($ordenInfo->machines ?? '')) === 'mantenimiento general';
+        $machineName = $esGeneral ? 'Mantenimiento General' : ($ordenInfo->machines ?? 'Asignada');
+
+        $esPreventivo = (int)($ordenInfo->id_type_orders ?? 0) === 7
+            || str_contains(mb_strtolower((string)($ordenInfo->type_maintenances ?? '')), 'preventivo');
+
+        $fechaEntregaFormateada = ($esPreventivo && !empty($ordenInfo->delivery_date))
+            ? Carbon::parse($ordenInfo->delivery_date)->locale('es')->translatedFormat('d \d\e F \d\e Y')
+            : null;
+
+        $icono = match ($idStatusOrder) {
+            2       => '&#9881;',
+            3       => '&#9888;',
+            5       => '&#10003;',
+            6       => '&#8644;',
+            default => '&#10005;',
+        };
+
+        return array_merge([
+            'folio'         => $ordenInfo->folio ?? ('ORD-' . $idOrder),
+            'employee_name' => $ordenInfo->employee_name ?? 'Usuario',
+            'machine'       => $machineName,
+            'es_general'    => $esGeneral,
+            'es_preventivo' => $esPreventivo,
+            'delivery_date' => $fechaEntregaFormateada,
+            'status'        => $statusModel->status ?? 'Actualizado',
+            'status_id'     => $idStatusOrder,
+            'status_color'  => $statusModel->color ?? '#6c757d',
+            'status_icon'   => $icono,
+            'url'           => config('app.frontend_url', 'http://localhost:4200') . '/login',
+        ], $extras);
+    }
+
+    public function obtenerTiposOrdenPorDepartamento(int $idDepartamento, ?int $idUser = null)
+    {
+        $idRolUsuario = null;
+        if ($idUser) {
+            $userRecord   = $this->ordenesRepository->obtenerUsuarioPorId((int)$idUser);
+            $idRolUsuario = $userRecord ? (int)$userRecord->id_rol_users : null;
+        }
+
+        $todosTiposOrden      = $this->tipoOrdenRepository->obtenerListaTipoOrden();
+        $tiposOrdenPermitidos = $this->filtrarTiposOrdenPorDepartamento($idDepartamento, $idRolUsuario);
+
+        $tiposOrden = empty($tiposOrdenPermitidos)
+            ? $todosTiposOrden
+            : collect($todosTiposOrden)->filter(function ($tipoOrden) use ($tiposOrdenPermitidos) {
+                return in_array((int)$tipoOrden->id_type_orders, $tiposOrdenPermitidos, true);
+            })->values();
+
+        return response()->json([
+            'tipos_orden' => $tiposOrden,
+            'mensaje'     => 'Se obtuvieron los tipos de orden del departamento correctamente'
+        ]);
+    }
+
     public function registrarOrden(array $orden, array|UploadedFile|null $files = null, mixed $idUser = null)
     {
+        $idRolUsuario = 1;
+
         if ($idUser) {
             $userRecord = $this->ordenesRepository->obtenerUsuarioPorId((int)$idUser);
-            if ($userRecord && (int)$userRecord->id_rol_users === 1) {
-                $orden['id_employee'] = $userRecord->id_employee;
+            if ($userRecord) {
+                $idRolUsuario = (int)$userRecord->id_rol_users;
+
+                if ($idRolUsuario === 1) {
+                    $orden['id_employee']     = $userRecord->id_employee;
+                    $orden['id_departaments'] = $userRecord->id_departament;
+                    $orden['id_users']        = null;
+
+                    $tiposOrdenPermitidos = $this->filtrarTiposOrdenPorDepartamento((int)$userRecord->id_departament, 1);
+                    if (!empty($tiposOrdenPermitidos) && !in_array((int)($orden['id_type_orders'] ?? 0), $tiposOrdenPermitidos, true)) {
+                        $orden['id_type_orders'] = $tiposOrdenPermitidos[0];
+                    }
+                }
             }
         }
 
+        $orden = $this->normalizarCamposSegunTipoOrden($orden, $idRolUsuario);
+
         $rutasEvidencia = $this->guardarArchivosEnDisco($files, 'orders');
 
-        $registro = DB::transaction(function () use ($orden, $rutasEvidencia) {
+        $registro = DB::transaction(function () use ($orden, $rutasEvidencia, $idUser) {
             $nuevaOrden = $this->ordenesRepository->registrarOrdenes($orden);
 
             if (!empty($rutasEvidencia)) {
                 $this->ordenesRepository->registrarEvidenciasOrden((int)$nuevaOrden->id_order, $rutasEvidencia);
             }
 
+            $folio = 'ORD-' . $nuevaOrden->id_order;
+            $this->registrarBitacoraSistemaEnChat(
+                (int)$nuevaOrden->id_order,
+                'Orden Creada - Recibido',
+                "Se ha creado la orden {$folio} en estatus Recibido y se ha notificado al departamento de mantenimiento.",
+                1,
+                null,
+                $idUser ? (int)$idUser : null
+            );
+
             return $nuevaOrden;
         });
 
         $empleado        = $this->ordenesRepository->obtenerEmpleadoPorId((int)$orden['id_employee']);
-        $nombreRemitente = $empleado ? $empleado->Name : 'Usuario del Sistema';
+        $nombreRemitente = $empleado ? $empleado->name : 'Usuario del Sistema';
+        $fechaEntrega    = !empty($registro->delivery_date)
+            ? Carbon::parse($registro->delivery_date)->locale('es')->translatedFormat('d \d\e F \d\e Y')
+            : null;
 
         if ($empleado && !empty($empleado->busines_mail)) {
+            $mensajeUsuario = $fechaEntrega
+                ? "Has creado una orden de mantenimiento preventivo. Tu orden estará lista para la fecha: {$fechaEntrega}."
+                : 'Has creado una orden y en seguida se ha notificado al de mantenimiento sobre tu orden, pronto recibirás más información sobre tu orden.';
+
             $detallesUsuario = [
-                'folio'     => 'ORD-' . $registro->id_order,
-                'content'   => 'Has creado una orden y en seguida se ha notificado al de mantenimiento sobre tu orden, pronto recibirás más información sobre tu orden.',
-                'remitente' => $nombreRemitente,
-                'url'       => 'http://localhost:4200/login'
+                'folio'         => 'ORD-' . $registro->id_order,
+                'content'       => $mensajeUsuario,
+                'remitente'     => $nombreRemitente,
+                'delivery_date' => $fechaEntrega,
+                'url'           => config('app.frontend_url', 'http://localhost:4200') . '/login'
             ];
             Mail::to($empleado->busines_mail)->send(new OrderMessageMail($detallesUsuario));
         }
@@ -149,17 +332,19 @@ class OrdenesService
         $correoAdmin = config('mail.from.address');
         if (!empty($correoAdmin)) {
             $detallesAdmin = [
-                'folio'     => 'ORD-' . $registro->id_order,
-                'content'   => 'Tienes una nueva orden (ORD-' . $registro->id_order . '), deseas darle seguimiento dale click para entrar a la plataforma.',
-                'remitente' => $nombreRemitente,
-                'url'       => 'http://localhost:4200/login'
+                'folio'         => 'ORD-' . $registro->id_order,
+                'content'       => 'Tienes una nueva orden (ORD-' . $registro->id_order . '), deseas darle seguimiento dale click para entrar a la plataforma.',
+                'remitente'     => $nombreRemitente,
+                'delivery_date' => $fechaEntrega,
+                'url'           => config('app.frontend_url', 'http://localhost:4200') . '/login'
             ];
             Mail::to($correoAdmin)->send(new OrderMessageMail($detallesAdmin));
         }
 
         return response()->json([
             'mensaje' => 'Se registró exitosamente con éxito',
-            'title'   => 'Registro exitoso'
+            'title'   => 'Registro exitoso',
+            'pkOrden' => (int)$registro->id_order
         ]);
     }
 
@@ -193,7 +378,7 @@ class OrdenesService
         ]);
     }
 
-    public function ObtenerListaGeneralOrdenes(int|string|null $pkArea, int|string|null $pkStatus, mixed $idUser = null)
+    public function ObtenerListaGeneralOrdenes(int $pkArea, int $pkStatus, int $idUser, int $pkTipoOrden = 0)
     {
         $pkRol      = 1;
         $idEmployee = null;
@@ -211,9 +396,10 @@ class OrdenesService
         }
 
         $ordenes = $this->ordenesRepository->ObtenerListaGeneralOrdenes(
-            $pkArea,
+            $pkRol === 1 ? 0 : $pkArea,
             $pkStatus,
-            $pkRol === 1 ? $idEmployee : null
+            $pkRol === 1 ? $idEmployee : null,
+            $pkRol === 1 ? 0 : $pkTipoOrden
         );
 
         return response()->json([
@@ -245,9 +431,20 @@ class OrdenesService
         ]);
     }
 
-    public function actualizarOrden(array $orden, array|UploadedFile|null $files = null)
+    public function actualizarOrden(array $orden, array|UploadedFile|null $files = null, mixed $idUser = null)
     {
-        $id = (int)$orden['pkOrden'];
+        $id           = (int)$orden['pkOrden'];
+        $idRolUsuario = 1;
+
+        if ($idUser) {
+            $userRecord = $this->ordenesRepository->obtenerUsuarioPorId((int)$idUser);
+            if ($userRecord) {
+                $idRolUsuario = (int)$userRecord->id_rol_users;
+            }
+        }
+
+        $ordenAnterior = $this->ordenesRepository->obtenerDetalleOrden($id);
+        $orden         = $this->normalizarCamposSegunTipoOrden($orden, $idRolUsuario);
 
         DB::transaction(function () use ($id, $orden, $files) {
             $this->ordenesRepository->actualizarOrden($id, $orden);
@@ -263,6 +460,27 @@ class OrdenesService
                 $this->ordenesRepository->actualizarEvidencias($id, $rutas);
             }
         });
+
+        $fechaAnterior = !empty($ordenAnterior->delivery_date) ? substr((string)$ordenAnterior->delivery_date, 0, 10) : null;
+        $fechaNueva    = !empty($orden['delivery_date']) ? substr((string)$orden['delivery_date'], 0, 10) : null;
+
+        if ($fechaNueva && $fechaAnterior !== $fechaNueva) {
+            $ordenInfo         = $this->ordenesRepository->obtenerCorreoYFolioOrden($id);
+            $statusModel       = $this->ordenesRepository->obtenerStatusPorId((int)($ordenAnterior->id_status_order ?? 1));
+            $tecnicosAsignados = $this->ordenesRepository->obtenerUsuariosAsignadosOrden($id)->toArray();
+
+            if (!empty($ordenInfo->user_business_mail)) {
+                $correoData = $this->construirDatosNotificacionEstatus(
+                    $id,
+                    $ordenInfo,
+                    $statusModel,
+                    (int)($ordenAnterior->id_status_order ?? 1),
+                    !empty($tecnicosAsignados) ? ['technicians' => $tecnicosAsignados] : []
+                );
+
+                Mail::to($ordenInfo->user_business_mail)->send(new OrderStatusMail($correoData));
+            }
+        }
 
         return response()->json([
             'title'    => 'Actualización exitosa',
@@ -285,19 +503,55 @@ class OrdenesService
             ], 400);
         }
 
-        DB::transaction(function () use ($pkOrden, $idUsuario) {
+        $cambioAAbierto = false;
+
+        DB::transaction(function () use ($pkOrden, $idUsuario, &$cambioAAbierto) {
             $this->ordenesRepository->depurarAsignacionesOrden($pkOrden);
 
             foreach ($idUsuario as $usuario) {
                 $this->ordenesRepository->asignarOrden([
                     'id_order' => $pkOrden,
-                    'id_users' => $usuario
+                    'id_users' => (int)$usuario
                 ]);
             }
+
+            $cambioAAbierto = $this->ordenesRepository->abrirOrdenSiEstaRecibida($pkOrden);
         });
 
+        $ordenInfo          = $this->ordenesRepository->obtenerCorreoYFolioOrden($pkOrden);
+        $tecnicosAsignados  = $this->ordenesRepository->obtenerUsuariosAsignadosOrden($pkOrden)->toArray();
+        $statusModel        = $this->ordenesRepository->obtenerStatusPorId(2);
+        $correoDestinatario = $ordenInfo->user_business_mail ?? null;
+        $folio              = $ordenInfo->folio ?? ('ORD-' . $pkOrden);
+        $listaNombres       = implode(', ', $tecnicosAsignados);
+
+        $this->registrarBitacoraSistemaEnChat(
+            $pkOrden,
+            'Orden Abierta - Técnicos Asignados',
+            "La orden {$folio} pasó a estatus Abierto. Técnicos asignados: {$listaNombres}.",
+            2,
+            $correoDestinatario
+        );
+
+        if (!empty($correoDestinatario) && $ordenInfo) {
+            $correoData = $this->construirDatosNotificacionEstatus(
+                $pkOrden,
+                $ordenInfo,
+                $statusModel,
+                2,
+                ['technicians' => $tecnicosAsignados]
+            );
+
+            Mail::to($correoDestinatario)->send(new OrderStatusMail($correoData));
+        }
+
         return response()->json([
-            'mensaje' => 'Usuarios asignados correctamente'
+            'title'           => 'Asignación exitosa',
+            'mensaje'         => $cambioAAbierto
+                ? 'Técnicos asignados correctamente, la orden pasó a estatus Abierto y se notificó al solicitante.'
+                : 'Técnicos asignados y notificados correctamente.',
+            'id_status_order' => 2,
+            'tecnicos'        => $tecnicosAsignados
         ]);
     }
 
@@ -379,16 +633,37 @@ class OrdenesService
 
         $id_order        = (int)$id_order;
         $id_status_order = (int)$id_status_order;
+        $comentario      = trim((string)($data['comentario'] ?? $data['motivo'] ?? ''));
+        $tecnicosIds     = $data['idUsuario'] ?? $data['tecnicos_ids'] ?? null;
 
-        DB::transaction(function () use ($data, $files, $id_order, $id_status_order) {
+        if ($id_status_order === 6 && is_string($tecnicosIds)) {
+            $decoded     = json_decode($tecnicosIds, true);
+            $tecnicosIds = is_array($decoded) ? $decoded : array_filter(explode(',', $tecnicosIds));
+        }
+
+        DB::transaction(function () use ($data, $files, $id_order, $id_status_order, $comentario, $tecnicosIds) {
+            if ($id_status_order === 6 && is_array($tecnicosIds) && !empty($tecnicosIds)) {
+                $this->ordenesRepository->depurarAsignacionesOrden($id_order);
+                foreach ($tecnicosIds as $idTec) {
+                    $this->ordenesRepository->asignarOrden([
+                        'id_order' => $id_order,
+                        'id_users' => (int)$idTec
+                    ]);
+                }
+            }
+
             $this->ordenesRepository->cambiarStatusOrder($id_order, $id_status_order);
 
             $ordenInfo         = $this->ordenesRepository->obtenerCorreoYFolioOrden($id_order);
+            $statusModel       = $this->ordenesRepository->obtenerStatusPorId($id_status_order);
+            $correoDestino     = $ordenInfo->user_business_mail ?? null;
+            $folio             = $ordenInfo->folio ?? ('ORD-' . $id_order);
             $solutionData      = null;
             $pdfContentAlVuelo = null;
+            $tecnicosAsignados = [];
 
-            if ($id_status_order === 3) {
-                $businessMail = $data['business_mail'] ?? $data['busines_mail'] ?? ($ordenInfo->user_business_mail ?? null);
+            if ($id_status_order === 5) {
+                $businessMail = $data['business_mail'] ?? $data['busines_mail'] ?? $correoDestino;
 
                 $payloadSolucion = [
                     'id_order'        => $id_order,
@@ -418,27 +693,79 @@ class OrdenesService
                         $pdfContentAlVuelo = $datosPdf['pdf']->output();
                     }
                 }
+
+                $this->registrarBitacoraSistemaEnChat(
+                    $id_order,
+                    'Orden Finalizada - Solución Registrada',
+                    "La orden {$folio} ha sido Finalizada. Resolución: {$payloadSolucion['resolution']}",
+                    $id_status_order,
+                    $correoDestino,
+                    (int)($data['id_users'] ?? 1)
+                );
+            } elseif ($id_status_order === 3) {
+                $textoChat = $comentario !== ''
+                    ? "La orden {$folio} pasó a estatus En proceso. Comentario técnico: {$comentario}"
+                    : "La orden {$folio} pasó a estatus En proceso.";
+
+                $this->registrarBitacoraSistemaEnChat(
+                    $id_order,
+                    'Orden En Proceso',
+                    $textoChat,
+                    $id_status_order,
+                    $correoDestino,
+                    (int)($data['id_users'] ?? 1)
+                );
+            } elseif ($id_status_order === 4) {
+                $textoChat = "La orden {$folio} ha sido Cancelada. Motivo: {$comentario}";
+
+                $this->registrarBitacoraSistemaEnChat(
+                    $id_order,
+                    'Orden Cancelada',
+                    $textoChat,
+                    $id_status_order,
+                    $correoDestino,
+                    (int)($data['id_users'] ?? 1)
+                );
+            } elseif ($id_status_order === 6) {
+                $tecnicosAsignados = $this->ordenesRepository->obtenerUsuariosAsignadosOrden($id_order)->toArray();
+                $listaNombres      = implode(', ', $tecnicosAsignados);
+                $textoChat         = "La orden {$folio} fue Reasignada a: {$listaNombres}. Motivo: {$comentario}";
+
+                $this->registrarBitacoraSistemaEnChat(
+                    $id_order,
+                    'Orden Reasignada',
+                    $textoChat,
+                    $id_status_order,
+                    $correoDestino,
+                    (int)($data['id_users'] ?? 1)
+                );
             }
 
-            $statusModel   = $this->ordenesRepository->obtenerStatusPorId($id_status_order);
-            $correoDestino = $ordenInfo ? $ordenInfo->user_business_mail : null;
+            if (!empty($correoDestino) && $ordenInfo) {
+                $extras = [];
 
-            if (!empty($correoDestino)) {
-                $baseUrl     = 'http://localhost:8000/api/ordenes/calificar-solucion';
-                $urlAceptar  = "{$baseUrl}?id_order={$id_order}&respuesta=aceptado";
-                $urlRechazar = "{$baseUrl}?id_order={$id_order}&respuesta=rechazado";
+                if ($comentario !== '') {
+                    $extras['comment'] = $comentario;
+                }
 
-                $correoData = [
-                    'folio'         => $ordenInfo->folio ?? ('ORD-' . $id_order),
-                    'employee_name' => $ordenInfo->employee_name ?? 'Usuario',
-                    'machine'       => $ordenInfo->machines ?? 'Máquina asignada',
-                    'status'        => $statusModel ? $statusModel->status : 'Actualizado',
-                    'status_id'     => $id_status_order,
-                    'solution'      => $solutionData,
-                    'url_aceptar'   => $urlAceptar,
-                    'url_rechazar'  => $urlRechazar,
-                    'url'           => 'http://localhost:4200/login'
-                ];
+                if ($id_status_order === 6 && !empty($tecnicosAsignados)) {
+                    $extras['technicians'] = $tecnicosAsignados;
+                }
+
+                if ($id_status_order === 5) {
+                    $baseUrl                = config('app.url', 'http://localhost:8000') . '/api/ordenes/calificar-solucion';
+                    $extras['solution']     = $solutionData;
+                    $extras['url_aceptar']  = "{$baseUrl}?id_order={$id_order}&respuesta=aceptado";
+                    $extras['url_rechazar'] = "{$baseUrl}?id_order={$id_order}&respuesta=rechazado";
+                }
+
+                $correoData = $this->construirDatosNotificacionEstatus(
+                    $id_order,
+                    $ordenInfo,
+                    $statusModel,
+                    $id_status_order,
+                    $extras
+                );
 
                 Mail::to($correoDestino)->send(new OrderStatusMail($correoData, $pdfContentAlVuelo));
             }
@@ -446,7 +773,7 @@ class OrdenesService
 
         return response()->json([
             'title'   => 'Operación exitosa',
-            'mensaje' => 'El estatus se actualizó y la notificación fue procesada correctamente'
+            'mensaje' => 'El estatus se actualizó, se registró en la bitácora del chat y se notificó por correo.'
         ]);
     }
 
@@ -541,7 +868,7 @@ class OrdenesService
                 'busines_mail'    => $ordenInfo->user_business_mail ?? 'admin@localhost',
                 'subject'         => 'Reporte de Orden Finalizada',
                 'content'         => 'Se ha generado el reporte final de la orden. Puedes descargarlo en el siguiente enlace: ' . $url,
-                'id_status_order' => 3,
+                'id_status_order' => 5,
                 'es_admin'        => true
             ];
 
@@ -572,5 +899,63 @@ class OrdenesService
         }
 
         return $rutas;
+    }
+
+    public function obtenerUsuariosPorDepartamento(int $idDepartamento)
+    {
+        $usuarios = $this->ordenesRepository->obtenerUsuariosPorDepartamento($idDepartamento);
+
+        return response()->json([
+            'usuarios' => $usuarios,
+            'mensaje'  => 'Se obtuvieron los usuarios del departamento correctamente'
+        ]);
+    }
+
+    private function obtenerIdsCategoriasPorArea(int $pkArea): array
+    {
+        return match ($pkArea) {
+            1       => [1, 2, 3, 4, 5, 6, 7, 9], // NAVE-1
+            2       => [11, 12],                 // NAVE-2
+            3       => [13, 16],                 // NAVE-3
+            4       => [8, 14, 15],              // SERVICIOS
+            default => [],
+        };
+    }
+
+    public function obtenerCategoriasMaquinaPorArea(int $pkArea, mixed $idUser = null)
+    {
+        if (!$idUser && request()->header('Authorization')) {
+            $header = request()->header('Authorization');
+            if (str_starts_with($header, 'Bearer ')) {
+                $token   = str_replace('Bearer ', '', $header);
+                $session = $this->ordenesRepository->obtenerSesionPorToken($token);
+                if ($session) {
+                    $idUser = $session->id_users;
+                }
+            }
+        }
+
+        $idRolUsuario = 1;
+        if ($idUser) {
+            $userRecord   = $this->ordenesRepository->obtenerUsuarioPorId((int)$idUser);
+            $idRolUsuario = $userRecord ? (int)$userRecord->id_rol_users : 1;
+        }
+
+        if (!in_array($idRolUsuario, [2, 3], true)) {
+            $categorias = $this->maquinasCatalogoRepository->obtenerListaCatalogoMaquina();
+
+            return response()->json([
+                'categorias' => $categorias,
+                'mensaje'    => 'Se obtuvieron las categorías de máquina correctamente'
+            ]);
+        }
+
+        $idsCategorias = $this->obtenerIdsCategoriasPorArea($pkArea);
+        $categorias    = $this->ordenesRepository->obtenerCategoriasMaquinaPorIds($idsCategorias);
+
+        return response()->json([
+            'categorias' => $categorias,
+            'mensaje'    => 'Se obtuvieron las categorías de máquina por área correctamente'
+        ]);
     }
 }

@@ -19,6 +19,40 @@
     <div class="modal-body p-4 bg-white dashboard" (click)="cerrarDropdowns()">
         <form [formGroup]="formUsuario" class="row g-3" autocomplete="off" novalidate>
 
+            <!-- Departamento (Dropdown Personalizado Estilizado) -->
+            <div class="col-lg-6 position-relative">
+                <label class="form-label fw-semibold text-dark small">DEPARTAMENTO <span class="text-danger">*</span></label> 
+                <div class="input-group input-group-sm cursor-pointer" (click)="$event.stopPropagation(); toggleDropdown('departamento')">
+                    <span class="input-group-text bg-light border-end-0 text-muted ps-3 rounded-start-3">
+                        <i class="bi bi-building"></i>
+                    </span>
+                    <div class="form-control border-start-0 shadow-none bg-light py-2 d-flex justify-content-between align-items-center select-custom-display"
+                         [ngClass]="{'is-invalid': formUsuario.get('id_departament')?.invalid && formUsuario.get('id_departament')?.touched}">
+                        <span class="text-truncate {{ departamentoSeleccionadoTexto ? 'text-dark fw-medium' : 'text-muted' }}">
+                            {{ departamentoSeleccionadoTexto || 'Selecciona una opción' }}
+                        </span>
+                        <i class="bi bi-chevron-down small text-muted"></i>
+                    </div>
+                </div>
+
+                <!-- Menú Desplegable Personalizado de Departamentos -->
+                <div class="custom-dropdown-menu shadow-lg rounded-3 border bg-white position-absolute w-100 mt-1 z-3 animate-fade-in" *ngIf="dropdownDepartamentoAbierto">
+                    <div class="custom-dropdown-item py-2 px-3 text-muted small border-bottom bg-light" (click)="seleccionarDepartamento('', 'Selecciona una opción')">
+                        <em>Selecciona una opción</em>
+                    </div>
+                    <div class="custom-dropdown-item py-2.5 px-3 text-dark small cursor-pointer transition-all border-bottom border-light" 
+                         *ngFor="let depto of listadepartamento" 
+                         (click)="seleccionarDepartamento(depto.id_departaments, depto.Departament_ES)">
+                        <i class="bi bi-building text-primary me-2"></i> {{ depto.Departament_ES }}
+                    </div>
+                </div>
+
+                <div class="invalid-feedback d-block fs-xxs text-danger mt-1" *ngIf="formUsuario.get('id_departament')?.invalid && formUsuario.get('id_departament')?.touched">
+                    <i class="bi bi-exclamation-circle me-1"></i> Selecciona un departamento del catálogo.
+                </div>
+                <small class="text-muted fs-xxs mt-1 d-block" *ngIf="!(formUsuario.get('id_departament')?.invalid && formUsuario.get('id_departament')?.touched)">Área organizacional asignada al usuario</small>
+            </div>
+
             <!-- Empleado (Dropdown Personalizado Estilizado) -->
             <div class="col-lg-6 position-relative">
                 <label class="form-label fw-semibold text-dark small">EMPLEADO <span class="text-danger">*</span></label> 
@@ -36,16 +70,22 @@
                 </div>
 
                 <!-- Menú Desplegable Personalizado de Empleados -->
-<div class="custom-dropdown-menu shadow-lg rounded-3 border bg-white position-absolute w-100 mt-1 z-3 animate-fade-in" *ngIf="dropdownEmpleadoAbierto">
-    <div class="custom-dropdown-item py-2 px-3 text-muted small border-bottom bg-light" (click)="seleccionarEmpleado('', 'Selecciona una opción')">
-        <em>Selecciona una opción</em>
-    </div>
-    <div class="custom-dropdown-item py-2.5 px-3 text-dark small cursor-pointer transition-all border-bottom border-light" 
-         *ngFor="let empleado of listaempleado" 
-         (click)="seleccionarEmpleado(empleado.id_employee, empleado.name)">
-        <i class="bi bi-person-circle text-primary me-2"></i> {{ empleado.name }} {{ empleado.paternal }}
-    </div>
-</div>
+                <div class="custom-dropdown-menu shadow-lg rounded-3 border bg-white position-absolute w-100 mt-1 z-3 animate-fade-in" *ngIf="dropdownEmpleadoAbierto">
+                    <div class="custom-dropdown-item py-2 px-3 text-muted small border-bottom bg-light" (click)="seleccionarEmpleado('', 'Selecciona una opción')">
+                        <em>Selecciona una opción</em>
+                    </div>
+                    <div class="py-2.5 px-3 text-muted small text-center" *ngIf="!formUsuario.get('id_departament')?.value">
+                        Selecciona primero un departamento
+                    </div>
+                    <div class="py-2.5 px-3 text-muted small text-center" *ngIf="formUsuario.get('id_departament')?.value && listaempleado.length === 0">
+                        No hay empleados activos en este departamento
+                    </div>
+                    <div class="custom-dropdown-item py-2.5 px-3 text-dark small cursor-pointer transition-all border-bottom border-light" 
+                         *ngFor="let empleado of listaempleado" 
+                         (click)="seleccionarEmpleado(empleado.id_employee, empleado.name + ' ' + (empleado.paternal || ''))">
+                        <i class="bi bi-person-circle text-primary me-2"></i> {{ empleado.name }} {{ empleado.paternal }}
+                    </div>
+                </div>
 
                 <div class="invalid-feedback d-block fs-xxs text-danger mt-1" *ngIf="formUsuario.get('id_employee')?.invalid && formUsuario.get('id_employee')?.touched">
                     <i class="bi bi-exclamation-circle me-1"></i> Selecciona un empleado del catálogo.

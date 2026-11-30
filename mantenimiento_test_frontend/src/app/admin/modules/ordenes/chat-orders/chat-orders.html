@@ -15,21 +15,23 @@
           </div>
 
           <div *ngFor="let orden of datosTabla" class="d-flex flex-column gap-2">
-            <div class="p-2 info-box-light">
+            <!-- Selector de Estatus (Solo visible para Administrador y Técnico) -->
+            <div class="p-2 info-box-light" *ngIf="esAdminOTecnico">
               <div class="d-flex justify-content-between align-items-center mb-1">
                 <label class="info-box-label mb-0">Cambiar Estatus de la Orden</label>
-                <small *ngIf="esOrdenFinalizada" class="text-warning fw-bold" style="font-size: 10px;"><i class="bi bi-lock-fill"></i> Bloqueado</small>
+                <small *ngIf="esOrdenCerrada" class="text-warning fw-bold" style="font-size: 10px;">
+                  <i class="bi bi-lock-fill"></i> Bloqueado
+                </small>
               </div>
-              
-              <select class="form-select form-select-sm form-select-custom-light" 
-                      [ngModel]="orden.id_status_order" 
+
+              <select class="form-select form-select-sm form-select-custom-light"
+                      [ngModel]="orden.id_status_order"
                       (change)="cambiarEstatusOrden(orden, $event)"
-                      [disabled]="esOrdenFinalizada">
-                <option *ngFor="let st of listaStatusOrden" [ngValue]="st.id_status_order">
+                      [disabled]="esOrdenCerrada">
+                <option *ngFor="let st of statusDisponiblesSelect" [ngValue]="st.id_status_order">
                   {{ st.status }}
                 </option>
               </select>
-
             </div>
 
             <div class="p-2 info-box-light">
@@ -49,13 +51,21 @@
               <span class="badge bg-warning text-dark mt-1">{{ orden.priority }}</span>
             </div>
             <div class="p-2 info-box-light">
-              <small class="info-box-label d-block">Personal Asignado</small>
+              <small class="info-box-label d-block">Solicitante</small>
               <span class="info-box-value d-block">{{ orden.usuario }}</span>
               <small class="text-muted" style="font-size: 11px;">{{ orden.busines_mail }}</small>
             </div>
-            <div class="p-2 info-box-light">
+            <div class="p-2 info-box-light" *ngIf="orden.usuariosAsignados?.length > 0">
+              <small class="info-box-label d-block">Técnicos Asignados</small>
+              <div class="d-flex flex-wrap gap-1 mt-1">
+                <span *ngFor="let tec of orden.usuariosAsignados" class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                  <i class="bi bi-person-gear me-1"></i> {{ tec }}
+                </span>
+              </div>
+            </div>
+            <div class="p-2 info-box-light" *ngIf="orden.id_type_orders != 3">
               <small class="info-box-label d-block">Máquina</small>
-              <span class="info-box-value">{{ orden.machines }}</span>
+              <span class="info-box-value">{{ orden.machines || 'N/A' }}</span>
             </div>
           </div>
         </div>
@@ -110,7 +120,7 @@
               </div>
 
               <!-- Burbuja de Mensaje -->
-              <div class="message-bubble px-3 py-2" 
+              <div class="message-bubble px-3 py-2"
                    [class.mb-3]="i === mensajesOrden.length - 1 || mostrarRemitente(i + 1)"
                    [class.mb-1]="!mostrarRemitente(i + 1)"
                    [class.message-bubble--out]="mensaje.es_admin"
@@ -149,7 +159,7 @@
           </div>
 
           <!-- Sección de Respuesta -->
-          <ng-container *ngIf="!esOrdenFinalizada; else chatFinalizadoTemplate">
+          <ng-container *ngIf="!esOrdenCerrada; else chatFinalizadoTemplate">
             <div class="chat-reply-section border-top pt-3 mt-auto" [formGroup]="formChat">
               <div class="d-flex align-items-center mb-2">
                 <i class="bi bi-reply me-2 text-primary fs-5"></i>
@@ -157,7 +167,7 @@
               </div>
               <div class="mb-3">
                 <input type="text" class="form-control mb-2 input-animated" placeholder="Asunto del mensaje..." formControlName="subject">
-                <textarea class="form-control input-animated" rows="3" placeholder="Escribe aquí tu informe técnico de mantenimiento..." formControlName="content"></textarea>
+                <textarea class="form-control input-animated" rows="3" placeholder="Escribe aquí tu mensaje..." formControlName="content"></textarea>
               </div>
               <div class="d-flex justify-content-between align-items-center">
                 <button type="button" class="btn btn-outline-secondary btn-sm btn-attach-custom"><i class="bi bi-paperclip me-1"></i> Adjuntar</button>
@@ -171,7 +181,7 @@
           <ng-template #chatFinalizadoTemplate>
             <div class="chat-closed-banner p-3 text-center rounded mt-auto">
               <i class="bi bi-lock-fill text-warning fs-4 d-block mb-1"></i>
-              <span class="fw-bold d-block mb-1">Esta orden ha sido finalizada</span>
+              <span class="fw-bold d-block mb-1">Esta orden ha sido {{ datosTabla[0]?.status?.toLowerCase() || 'cerrada' }}</span>
               <small>El hilo de mensajes está cerrado y solo se permite la consulta del historial registrado.</small>
             </div>
           </ng-template>
@@ -181,6 +191,74 @@
     </div>
   </div>
 </section>
+
+<!-- ================= MODAL DE COMENTARIO (EN PROCESO / CANCELADO) ================= -->
+<div class="modal fade" id="modalComentarioEstatus" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow modal-animated">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold" [ngClass]="estatusPendienteModal === 4 ? 'text-danger' : 'text-primary'">
+          <i class="bi me-2" [ngClass]="estatusPendienteModal === 4 ? 'bi-x-circle' : 'bi-gear'"></i>
+          {{ tituloModalComentario }}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" [formGroup]="formComentario">
+        <label class="form-label text-secondary small fw-bold">{{ labelModalComentario }}</label>
+        <textarea class="form-control" rows="4" formControlName="comentario"
+                  [placeholder]="estatusPendienteModal === 4 ? 'Indica la razón detallada de la cancelación...' : 'Indica qué trabajos se están iniciando...'"></textarea>
+      </div>
+      <div class="modal-footer border-top">
+        <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cerrar</button>
+        <button type="button" class="btn px-4"
+                [ngClass]="estatusPendienteModal === 4 ? 'btn-danger' : 'btn-primary'"
+                (click)="confirmarCambioEstatusConComentario()">
+          Confirmar y Notificar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MODAL DE REASIGNACIÓN DE TÉCNICOS ================= -->
+<div class="modal fade" id="modalReasignarOrden" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow modal-animated">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold" style="color: #6610f2;">
+          <i class="bi bi-arrow-left-right me-2"></i> Reasignar Técnicos a la Orden
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" [formGroup]="formReasignacion">
+        <div class="mb-3">
+          <label class="form-label text-secondary small fw-bold">Selecciona o agrega los técnicos asignados *</label>
+          <div class="border rounded p-2" style="max-height: 200px; overflow-y: auto;">
+            <div *ngFor="let tec of listaTecnicos" class="form-check py-1 px-3 rounded hover-bg-light">
+              <input class="form-check-input" type="checkbox" [id]="'tecReasignar_' + tec.value"
+                     [checked]="tec.checked" (change)="toggleTecnicoReasignacion(tec)">
+              <label class="form-check-label w-100" [for]="'tecReasignar_' + tec.value" style="cursor: pointer;">
+                {{ tec.label }}
+              </label>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="form-label text-secondary small fw-bold">Motivo de la reasignación *</label>
+          <textarea class="form-control" rows="3" formControlName="motivo"
+                    placeholder="Explica el motivo por el cual se reasigna la orden..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer border-top">
+        <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn text-white px-4" style="background-color: #6610f2;"
+                (click)="confirmarReasignacionOrden()">
+          Reasignar y Notificar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- ================= MODAL DE SOLUCIÓN Y FINALIZACIÓN ================= -->
 <div class="modal fade" id="modalSolucionOrden" tabindex="-1" aria-hidden="true" #modalSolucion>
@@ -215,14 +293,12 @@
             <label class="form-label text-secondary small fw-bold">Materiales</label>
             <textarea class="form-control" rows="2" formControlName="materials" placeholder="Materiales utilizados..."></textarea>
           </div>
-          
-          <!-- CAMPO ADICIONADO PARA SUBIR IMÁGENES DE RESOLUCIÓN -->
+
           <div class="col-12">
             <label class="form-label text-secondary small fw-bold">Evidencia de Resolución (Imágenes)</label>
             <input type="file" class="form-control" (change)="onFileSelected($event)" multiple accept="image/*">
             <small class="text-muted" style="font-size: 11px;">Puede seleccionar una o varias imágenes como evidencia del trabajo concluido.</small>
           </div>
-
         </div>
       </div>
       <div class="modal-footer border-top">

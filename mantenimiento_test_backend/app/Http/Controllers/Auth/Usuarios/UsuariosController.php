@@ -167,4 +167,18 @@ public function registrarUsuario(Request $request)
         return response()->json(['mensaje' => 'Ocurrió un error interno'], 500);
     }
 }
+
+public function obtenerEmpleadosPorDepartamento(int $idDepartamento) {
+        try {
+            return $this->usuariosService->obtenerEmpleadosPorDepartamento($idDepartamento);
+        } catch (\Throwable $error) {
+            Log::alert('*********************************************');
+            Log::alert('Error al obtener empleados por departamento');
+            Log::alert($error);
+            return response()->json([
+                'error'   => $error,
+                'mensaje' => 'Ocurrió un error interno'
+            ], 500);
+        }
+    }
 }

@@ -1,6 +1,5 @@
 <div class="modal-body modal-orden-container p-4"> 
   
-  <!-- Encabezado y Breadcrumb -->
   <div class="pagetitle mb-4"> 
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
       <h4 class="m-0 fw-bold title-highlight">
@@ -15,9 +14,7 @@
     <nav class="mt-2"> 
       <ol class="breadcrumb m-0"> 
         <li class="breadcrumb-item">Órdenes</li> 
-        <li class="breadcrumb-item active"> 
-          {{ pkOrden == null ? 'Registrar' : 'Actualizar'}} orden 
-        </li> 
+        <li class="breadcrumb-item active"> {{ pkOrden == null ? 'Registrar' : 'Actualizar'}} orden </li> 
       </ol> 
     </nav> 
   </div> 
@@ -31,7 +28,9 @@
         <!-- SELECTOR 3D: Tipo de Orden -->
         <div class="col-md-6 col-lg-4"> 
           <div class="custom-dropdown-container position-relative">
-            <div class="form-floating-custom" (click)="toggleDropdown('tipoOrden')">
+            <div class="form-floating-custom" [class.bg-light]="tipoOrdenBloqueado"
+                 [style.cursor]="tipoOrdenBloqueado ? 'not-allowed' : 'pointer'"
+                 (click)="toggleDropdown('tipoOrden')">
               <i class="bi bi-tag-fill input-icon"></i>
               <div class="custom-select-trigger">
                 {{ obtenerNombreSeleccionado('id_type_orders', listatipoOrden, 'id_type_orders', 'type_orders') }}
@@ -39,12 +38,9 @@
               <label>Tipo de Orden</label>
             </div>
 
-            <!-- Menú Desplegable con Checkboxes 3D -->
-            <div class="custom-dropdown-menu" *ngIf="dropdownAbierto === 'tipoOrden'">
+            <div class="custom-dropdown-menu" *ngIf="!tipoOrdenBloqueado && dropdownAbierto === 'tipoOrden'">
               <label class="flipBox" *ngFor="let item of listatipoOrden">
-                <input type="checkbox" 
-                       [checked]="formOrden.get('id_type_orders')?.value === item.id_type_orders"
-                       (change)="seleccionarOpcion('id_type_orders', item.id_type_orders)" />
+                <input type="checkbox" [checked]="formOrden.get('id_type_orders')?.value === item.id_type_orders" (change)="seleccionarOpcion('id_type_orders', item.id_type_orders)" />
                 <span class="flipBox_boxOuter">
                   <span class="flipBox_box">
                     <div></div><div></div><div></div><div></div><div></div><div></div>
@@ -55,10 +51,10 @@
               </label>
             </div>
           </div>
-        </div> 
+        </div>
 
-        <!-- SELECTOR 3D: Área -->
-        <div class="col-md-6 col-lg-4"> 
+        <!-- SELECTOR 3D: Área (Oculto cuando es Mantenimiento General) -->
+        <div class="col-md-6 col-lg-4" *ngIf="!esMantenimientoGeneral"> 
           <div class="custom-dropdown-container position-relative">
             <div class="form-floating-custom" (click)="toggleDropdown('area')">
               <i class="bi bi-geo-alt-fill input-icon"></i>
@@ -70,8 +66,7 @@
 
             <div class="custom-dropdown-menu" *ngIf="dropdownAbierto === 'area'">
               <label class="flipBox" *ngFor="let item of listaAreas">
-                <input type="checkbox" 
-                       [checked]="formOrden.get('id_area')?.value === item.id_area"
+                <input type="checkbox" [checked]="formOrden.get('id_area')?.value === item.id_area"
                        (change)="seleccionarOpcion('id_area', item.id_area)" />
                 <span class="flipBox_boxOuter">
                   <span class="flipBox_box">
@@ -85,8 +80,8 @@
           </div>
         </div> 
 
-        <!-- SELECTOR 3D: Catálogo Máquina -->
-        <div class="col-md-6 col-lg-4"> 
+        <!-- SELECTOR 3D: Catálogo Máquina (Oculto cuando es Mantenimiento General) -->
+        <div class="col-md-6 col-lg-4" *ngIf="!esMantenimientoGeneral"> 
           <div class="custom-dropdown-container position-relative">
             <div class="form-floating-custom" (click)="toggleDropdown('catMaquina')">
               <i class="bi bi-cpu-fill input-icon"></i>
@@ -98,8 +93,7 @@
 
             <div class="custom-dropdown-menu" *ngIf="dropdownAbierto === 'catMaquina'">
               <label class="flipBox" *ngFor="let item of listacatalogoMaquina">
-                <input type="checkbox" 
-                       [checked]="formOrden.get('id_cat_machines')?.value === item.id_cat_machines"
+                <input type="checkbox" [checked]="formOrden.get('id_cat_machines')?.value === item.id_cat_machines"
                        (change)="seleccionarOpcion('id_cat_machines', item.id_cat_machines)" />
                 <span class="flipBox_boxOuter">
                   <span class="flipBox_box">
@@ -113,8 +107,8 @@
           </div>
         </div> 
 
-        <!-- SELECTOR 3D: Máquina -->
-        <div class="col-md-6 col-lg-4"> 
+        <!-- SELECTOR 3D: Máquina (Oculto cuando es Mantenimiento General) -->
+        <div class="col-md-6 col-lg-4" *ngIf="!esMantenimientoGeneral"> 
           <div class="custom-dropdown-container position-relative">
             <div class="form-floating-custom" (click)="toggleDropdown('maquina')">
               <i class="bi bi-tools input-icon"></i>
@@ -126,8 +120,7 @@
 
             <div class="custom-dropdown-menu" *ngIf="dropdownAbierto === 'maquina'">
               <label class="flipBox" *ngFor="let item of listaMaquinas">
-                <input type="checkbox" 
-                       [checked]="formOrden.get('id_machines')?.value === item.id_machines"
+                <input type="checkbox" [checked]="formOrden.get('id_machines')?.value === item.id_machines"
                        (change)="seleccionarOpcion('id_machines', item.id_machines)" />
                 <span class="flipBox_boxOuter">
                   <span class="flipBox_box">
@@ -141,10 +134,13 @@
           </div>
         </div> 
 
-        <!-- SELECTOR 3D: Departamento -->
+        <!-- SELECTOR 3D: Departamento (Bloqueado si es usuario normal) -->
         <div class="col-md-6 col-lg-4"> 
           <div class="custom-dropdown-container position-relative">
-            <div class="form-floating-custom" (click)="toggleDropdown('departamento')">
+            <div class="form-floating-custom"
+                 [class.bg-light]="!esAdminOTecnico"
+                 [style.cursor]="!esAdminOTecnico ? 'not-allowed' : 'pointer'"
+                 (click)="toggleDropdown('departamento')">
               <i class="bi bi-building-fill input-icon"></i>
               <div class="custom-select-trigger">
                 {{ obtenerNombreSeleccionado('id_departaments', listaDepartamentos, 'id_departaments', 'Departament_ES') }}
@@ -152,7 +148,7 @@
               <label>Departamento</label>
             </div>
 
-            <div class="custom-dropdown-menu" *ngIf="dropdownAbierto === 'departamento'">
+            <div class="custom-dropdown-menu" *ngIf="esAdminOTecnico && dropdownAbierto === 'departamento'">
               <label class="flipBox" *ngFor="let item of listaDepartamentos">
                 <input type="checkbox" 
                        [checked]="formOrden.get('id_departaments')?.value === item.id_departaments"
@@ -169,10 +165,13 @@
           </div>
         </div> 
 
-        <!-- SELECTOR 3D: Solicitante (Solo Admin/Técnico) -->
-        <div class="col-md-6 col-lg-4" *ngIf="esAdminOTecnico"> 
+        <!-- SELECTOR 3D: Solicitante (Visible para todos; bloqueado con el usuario logueado si no es Admin/Técnico) -->
+        <div class="col-md-6 col-lg-4"> 
           <div class="custom-dropdown-container position-relative">
-            <div class="form-floating-custom" (click)="toggleDropdown('empleado')">
+            <div class="form-floating-custom"
+                 [class.bg-light]="!esAdminOTecnico"
+                 [style.cursor]="!esAdminOTecnico ? 'not-allowed' : 'pointer'"
+                 (click)="toggleDropdown('empleado')">
               <i class="bi bi-person-fill input-icon"></i>
               <div class="custom-select-trigger">
                 {{ obtenerNombreSeleccionado('id_employee', listaEmpleados, 'id_employee', 'Name') }}
@@ -180,25 +179,49 @@
               <label>Solicitante</label>
             </div>
 
-            <div class="custom-dropdown-menu" *ngIf="dropdownAbierto === 'empleado'">
+            <div class="custom-dropdown-menu" *ngIf="esAdminOTecnico && dropdownAbierto === 'empleado'">
               <label class="flipBox" *ngFor="let item of listaEmpleados">
-                <input type="checkbox" 
-                       [checked]="formOrden.get('id_employee')?.value === item.id_employee"
-                       (change)="seleccionarOpcion('id_employee', item.id_employee)" />
+                <input type="checkbox" [checked]="formOrden.get('id_employee')?.value === item.id_employee" (change)="seleccionarOpcion('id_employee', item.id_employee)" />
                 <span class="flipBox_boxOuter">
                   <span class="flipBox_box">
                     <div></div><div></div><div></div><div></div><div></div><div></div>
                   </span>
                 </span>
                 <span class="flipBox_shadow"></span>
-                <span>{{ item.Name }}</span>
+                <span>{{ item.Name || item.name }} {{ item.Paternal || item.paternal || '' }}</span>
+              </label>
+            </div>
+          </div>
+        </div> 
+
+        <!-- SELECTOR 3D: Jefe de Área (Exclusivo para Administrador / Técnico) -->
+        <div class="col-md-6 col-lg-4" *ngIf="esAdminOTecnico"> 
+          <div class="custom-dropdown-container position-relative">
+            <div class="form-floating-custom" (click)="toggleDropdown('usuario')">
+              <i class="bi bi-person-badge-fill input-icon"></i>
+              <div class="custom-select-trigger">
+                {{ obtenerNombreSeleccionado('id_users', listaUsuarios, 'id_users', 'Name') }}
+              </div>
+              <label>Jefe de Área</label>
+            </div>
+
+            <div class="custom-dropdown-menu" *ngIf="dropdownAbierto === 'usuario'">
+              <label class="flipBox" *ngFor="let item of listaUsuarios">
+                <input type="checkbox" [checked]="formOrden.get('id_users')?.value === item.id_users" (change)="seleccionarOpcion('id_users', item.id_users)" />
+                <span class="flipBox_boxOuter">
+                  <span class="flipBox_box">
+                    <div></div><div></div><div></div><div></div><div></div><div></div>
+                  </span>
+                </span>
+                <span class="flipBox_shadow"></span>
+                <span>{{ item.Name || item.name }} {{ item.Paternal || item.paternal || '' }}</span>
               </label>
             </div>
           </div>
         </div> 
 
         <!-- SELECTOR 3D: Tipo Mantenimiento -->
-        <div class="col-md-6 col-lg-6"> 
+        <div class="col-md-6 col-lg-4"> 
           <div class="custom-dropdown-container position-relative">
             <div class="form-floating-custom" (click)="toggleDropdown('tipoMantenimiento')">
               <i class="bi bi-wrench-adjustable-circle-fill input-icon"></i>
@@ -210,8 +233,7 @@
 
             <div class="custom-dropdown-menu" *ngIf="dropdownAbierto === 'tipoMantenimiento'">
               <label class="flipBox" *ngFor="let item of listatipoMantenimiento">
-                <input type="checkbox" 
-                       [checked]="formOrden.get('id_type_maintenances')?.value === item.id_type_maintenances"
+                <input type="checkbox" [checked]="formOrden.get('id_type_maintenances')?.value === item.id_type_maintenances"
                        (change)="seleccionarOpcion('id_type_maintenances', item.id_type_maintenances)" />
                 <span class="flipBox_boxOuter">
                   <span class="flipBox_box">
@@ -226,7 +248,7 @@
         </div> 
 
         <!-- SELECTOR 3D: Prioridad -->
-        <div class="col-md-6 col-lg-6"> 
+        <div class="col-md-6 col-lg-4"> 
           <div class="custom-dropdown-container position-relative">
             <div class="form-floating-custom" (click)="toggleDropdown('prioridad')">
               <i class="bi bi-exclamation-triangle-fill input-icon"></i>
@@ -238,8 +260,7 @@
 
             <div class="custom-dropdown-menu" *ngIf="dropdownAbierto === 'prioridad'">
               <label class="flipBox" *ngFor="let item of listaprioridadOrden">
-                <input type="checkbox" 
-                       [checked]="formOrden.get('id_priority')?.value === item.id_priority"
+                <input type="checkbox" [checked]="formOrden.get('id_priority')?.value === item.id_priority"
                        (change)="seleccionarOpcion('id_priority', item.id_priority)" />
                 <span class="flipBox_boxOuter">
                   <span class="flipBox_box">
@@ -252,6 +273,19 @@
             </div>
           </div>
         </div> 
+
+        <!-- FECHA DE ENTREGA (Solo Administrador / Técnico cuando es Preventivo) -->
+        <div class="col-md-6 col-lg-4" *ngIf="mostrarCampoFechaEntrega">
+          <div class="form-floating-custom">
+            <i class="bi bi-calendar-check-fill input-icon"></i>
+            <input type="date"
+                   class="custom-select-trigger border-0 bg-transparent shadow-none w-100"
+                   style="outline: none;"
+                   formControlName="delivery_date"
+                   id="delivery_date" />
+            <label for="delivery_date" style="top: 10px; transform: translateY(0) scale(0.85);">Fecha de entrega</label>
+          </div>
+        </div>
 
         <!-- Descripción Adaptable con auto-height -->
         <div class="col-12"> 
@@ -334,9 +368,8 @@
                     <i class="bi bi-search text-primary"></i>
                   </button>
 
-                  <button type="button" 
-                          class="btn btn-sm btn-light border rounded-circle p-1" 
-                          (click)="$event.stopImmediatePropagation(); $event.preventDefault(); eliminarEvidenciaOrden(i, img.id_eviden_order)" 
+                  <button type="button" class="btn btn-sm btn-light border rounded-circle p-1" 
+                          (click)="$event.stopImmediatePropagation();$event.preventDefault(); eliminarEvidenciaOrden(i, img.id_eviden_order)" 
                           title="Eliminar evidencia">
                     <i class="bi bi-x-lg text-danger"></i>
                   </button>

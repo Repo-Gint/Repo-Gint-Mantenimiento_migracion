@@ -40,33 +40,31 @@ export class RegistrarMaquinas {
   }
 
   protected crearFormMaquinas(): void {
-    this.formMaquina = this.fb.group({
-      id_area:         ['', [Validators.required]],
-      id_cat_machines: ['', [Validators.required]],
-      machines:   [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s.-]+$')]],
-      brand:      [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s.-]+$')]],
-      model:      [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s.-]+$')]],
-      serial:     [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9-]+$')]],
-      year:       [null, [Validators.required, Validators.pattern('^[0-9]{4}$')]],
-      weight:     [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
-      voltaje:    [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
-      amperage:   [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
-      frequency:  [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
-      kva:        [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
-    });
-  }
+  this.formMaquina = this.fb.group({
+    id_area:         ['', [Validators.required]],
+    id_cat_machines: ['', [Validators.required]],
+    machines:        [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s./-]+$')]],
+    brand:           [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s./-]+$')]],
+    model:           [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s./-]+$')]],
+    serial:          [null, [Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s./-]+$')]],
+    year:            [null, [Validators.required, Validators.pattern('^[0-9]{4}$')]],
+    weight:          [null, [Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
+    voltaje:         [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
+    amperage:        [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
+    frequency:       [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
+    kva:             [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
+  });
+}
 
   public async obtenerRecursosRegistroMaquina(): Promise<any> {
     try {
       const respuesta: any = await this.maquinas.obtenerRecursosRegistroMaquina().toPromise();
-      const recursos = respuesta?.recursos || respuesta;
 
-      this.listaAreas             = recursos?.listaareas || recursos?.lista_areas || [];
-      this.listacatalogoMaquina = recursos?.listacatalogomaquina || recursos?.listacatmachines || recursos?.lista_catalogo_maquina || [];
+      this.listaAreas             = respuesta.recursos.listaareas;
+      this.listacatalogoMaquina   = respuesta.recursos.listacatalogomaquina;
       
       this.ch.detectChanges();
     } catch (error) {
-      console.error('Error al obtener recursos:', error);
       this.messages.mensajeGenerico('error', 'error');
     }
   }

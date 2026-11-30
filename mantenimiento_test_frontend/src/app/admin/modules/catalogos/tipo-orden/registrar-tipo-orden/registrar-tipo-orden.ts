@@ -144,15 +144,13 @@ export class RegistrarTipoOrden {
       const camposFaltantes = this.obtenerCamposInvalidosTexto();
 
       this.messages.mensajeGenerico(
-        `Por favor verifica los siguientes campos: ${camposFaltantes}.`,
-        'info',
-        'Campos incompletos o incorrectos'
+        `Por favor verifica los siguientes campos: ${camposFaltantes}.`, 'info', 'Campos incompletos o incorrectos'
       );
       return;
     }
 
-    this.messages.mensajeConfirmacionCustom('¿Está seguro de continuar con la actualización del tipo de orden?',
-      'question', 'Actualizar tipo de orden').then(
+    this.messages.mensajeConfirmacionCustom('¿Está seguro de continuar con la actualización del Tipo de Orden?',
+      'question', 'Actualizar Tipo de Orden').then(
         res => {
           if (!res.isConfirmed) return;
 

@@ -6,6 +6,7 @@ import { MessagesService } from '../../../services/messages/messages';
 import { OrdenesService } from '../../../services/api/ordenes/ordenes';
 import { UsuariosService } from '../../../services/api/usuarios/usuarios';
 import { AsignarOrden } from '../asignar-orden/asignar-orden';
+import { api } from '../../../../../environments/environments';
 
 @Component({
   selector: 'app-registrar-orden',
@@ -18,19 +19,23 @@ export class RegistrarOrden implements OnInit {
   @Input() pkOrden: any = null;
   @ViewChild('problemTextarea') problemTextarea!: ElementRef<HTMLTextAreaElement>;
 
-  protected formOrden!:      FormGroup;
-  protected esAdminOTecnico: boolean = false;
-  protected puedeEditar:     boolean = false;
-  protected idStatusOrder:   number | null = null;
+  protected formOrden!:           FormGroup;
+  protected esAdminOTecnico:      boolean = false;
+  protected puedeEditar:          boolean = false;
+  protected tipoOrdenBloqueado:   boolean = false;
+  protected idStatusOrder:        number | null = null;
+  protected usuarioSesion:        any = null;
 
-  protected listaAreas:             any[] = [];
-  protected listaMaquinas:          any[] = [];
-  protected listaDepartamentos:     any[] = [];
-  protected listaEmpleados:         any[] = [];
-  protected listatipoMantenimiento: any[] = [];
-  protected listatipoOrden:         any[] = [];
-  protected listaprioridadOrden:    any[] = [];
-  protected listacatalogoMaquina:   any[] = [];
+  protected listaAreas:                 any[] = [];
+  protected listaMaquinas:              any[] = [];
+  protected listaDepartamentos:         any[] = [];
+  protected listaEmpleados:             any[] = [];
+  protected listaUsuarios:              any[] = [];
+  protected listatipoMantenimiento:     any[] = [];
+  protected listatipoOrden:             any[] = [];
+  protected listaprioridadOrden:        any[] = [];
+  protected listacatalogoMaquina:       any[] = [];
+  protected listacatalogoMaquinaBase:   any[] = [];
 
   protected usuariosAsignados: string[] = [];
 
@@ -55,16 +60,41 @@ export class RegistrarOrden implements OnInit {
     this.messages.mensajeEsperar();
     try {
       this.crearFormOrden();
-      
+
       await this.verificarPermisosDesdeApi();
       await this.obtenerRecursosRegistroOrden();
+      this.aplicarDatosUsuarioSesion();
+
+      this.formOrden.get('id_type_orders')?.valueChanges.subscribe(() => {
+        this.actualizarValidadoresPorTipoOrden();
+        this.ch.detectChanges();
+      });
+
+      this.formOrden.get('id_type_maintenances')?.valueChanges.subscribe(() => {
+        if (!this.esMantenimientoPreventivo) {
+          this.formOrden.get('delivery_date')?.setValue('', { emitEvent: false });
+        }
+        this.ch.detectChanges();
+      });
 
       this.formOrden.get('id_area')?.valueChanges.subscribe(() => {
-        this.cargarMaquinasFiltradas();
+        if (this.esAdminOTecnico) {
+          this.cargarCategoriasPorArea(true);
+        } else {
+          this.cargarMaquinasFiltradas();
+        }
       });
 
       this.formOrden.get('id_cat_machines')?.valueChanges.subscribe(() => {
         this.cargarMaquinasFiltradas();
+      });
+
+      this.formOrden.get('id_departaments')?.valueChanges.subscribe((idDepto) => {
+        if (this.esAdminOTecnico) {
+          this.cargarEmpleadosFiltrados();
+          this.cargarUsuariosFiltrados();
+          this.cargarTiposOrdenPorDepartamento(Number(idDepto));
+        }
       });
 
       if (this.pkOrden != null) {
@@ -80,12 +110,72 @@ export class RegistrarOrden implements OnInit {
   }
 
   get esOrdenFinalizadaOCancelada(): boolean {
-    return this.idStatusOrder === 3 || this.idStatusOrder === 4;
+    return this.idStatusOrder === 4 || this.idStatusOrder === 5;
   }
 
-  // --- Métodos para Desplegables 3D ---
+  get esMantenimientoGeneral(): boolean {
+    return Number(this.formOrden?.get('id_type_orders')?.value || 0) === 3;
+  }
+
+  get esMantenimientoPreventivo(): boolean {
+    const idTipoMantenimiento = Number(this.formOrden?.get('id_type_maintenances')?.value || 0);
+    const idTipoOrden         = Number(this.formOrden?.get('id_type_orders')?.value || 0);
+
+    const mantenimientoObj = this.listatipoMantenimiento.find(
+      m => Number(m.id_type_maintenances) === idTipoMantenimiento
+    );
+    const esPorTipoMantenimiento = Boolean(
+      mantenimientoObj?.type_maintenances?.toLowerCase().includes('preventivo')
+    );
+
+    const tipoOrdenObj = this.listatipoOrden.find(
+      t => Number(t.id_type_orders) === idTipoOrden
+    );
+    const esPorTipoOrden = idTipoOrden === 7 || Boolean(
+      tipoOrdenObj?.type_orders?.toLowerCase().includes('preventivo')
+    );
+
+    return esPorTipoMantenimiento || esPorTipoOrden;
+  }
+
+  get mostrarCampoFechaEntrega(): boolean {
+    return this.esAdminOTecnico && this.esMantenimientoPreventivo;
+  }
+
+  private actualizarValidadoresPorTipoOrden(): void {
+    const camposMaquinaria = ['id_area', 'id_cat_machines', 'id_machines'];
+
+    if (this.esMantenimientoGeneral) {
+      camposMaquinaria.forEach(campo => {
+        const control = this.formOrden.get(campo);
+        control?.clearValidators();
+        control?.setValue('', { emitEvent: false });
+        control?.updateValueAndValidity({ emitEvent: false });
+      });
+    } else {
+      camposMaquinaria.forEach(campo => {
+        const control = this.formOrden.get(campo);
+        control?.setValidators([Validators.required]);
+        control?.updateValueAndValidity({ emitEvent: false });
+      });
+    }
+
+    if (!this.esMantenimientoPreventivo) {
+      this.formOrden.get('delivery_date')?.setValue('', { emitEvent: false });
+    }
+  }
+
   public toggleDropdown(nombreMenu: string): void {
     if ((this.pkOrden !== null && !this.puedeEditar) || this.esOrdenFinalizadaOCancelada) return;
+
+    if (!this.esAdminOTecnico && (nombreMenu === 'departamento' || nombreMenu === 'empleado')) {
+      return;
+    }
+
+    if (nombreMenu === 'tipoOrden' && this.tipoOrdenBloqueado) {
+      return;
+    }
+
     this.dropdownAbierto = this.dropdownAbierto === nombreMenu ? null : nombreMenu;
     this.ch.detectChanges();
   }
@@ -101,7 +191,11 @@ export class RegistrarOrden implements OnInit {
     const valorActual = this.formOrden.get(campoControl)?.value;
     if (!valorActual || !lista || lista.length === 0) return '';
     const encontrado = lista.find(item => Number(item[campoId]) === Number(valorActual));
-    return encontrado ? encontrado[campoNombre] : '';
+    if (!encontrado) return '';
+
+    const nombreBase = encontrado[campoNombre] || encontrado['Name'] || encontrado['name'] || '';
+    const apellido   = encontrado['Paternal'] || encontrado['paternal'] || '';
+    return `${nombreBase} ${apellido}`.trim();
   }
 
   @HostListener('document:click', ['$event'])
@@ -113,7 +207,6 @@ export class RegistrarOrden implements OnInit {
     }
   }
 
-  // --- Autoajuste del Textarea ---
   public adjustTextareaHeight(event: Event): void {
     const textarea = event.target as HTMLTextAreaElement;
     if (textarea) {
@@ -134,15 +227,16 @@ export class RegistrarOrden implements OnInit {
       id_type_orders:       ['', Validators.required],
       id_area:              ['', Validators.required],
       id_departaments:      ['', Validators.required],
-      id_cat_machines:      ['', Validators.required], 
+      id_cat_machines:      ['', Validators.required],
       id_machines:          ['', Validators.required],
       id_employee:          [''],
-      problem_description:  ['', Validators.required], 
-      conclusion:           ['', Validators.required], 
+      delivery_date:        [''],
+      id_users:             [''],
+      problem_description:  ['', Validators.required],
+      conclusion:           ['', Validators.required],
       id_type_maintenances: ['', Validators.required],
       id_priority:          ['', Validators.required],
-      order_folio:          ['ORD-GEN-M'],
-      idUsuario:            [[]]
+      order_folio:          ['ORD-GEN-M']
     });
   }
 
@@ -152,8 +246,9 @@ export class RegistrarOrden implements OnInit {
       const permisos: string[] = respuesta?.permisos || [];
       const rolUsuario = Number(respuesta?.id_rol_users || 1);
 
+      this.usuarioSesion   = respuesta;
       this.esAdminOTecnico = (rolUsuario === 2 || rolUsuario === 3);
-      this.puedeEditar = this.esAdminOTecnico || permisos.includes('editar_orden');
+      this.puedeEditar     = this.esAdminOTecnico || permisos.includes('editar_orden');
 
       if ((this.pkOrden !== null && !this.puedeEditar) || this.esOrdenFinalizadaOCancelada) {
         this.formOrden.disable();
@@ -170,14 +265,63 @@ export class RegistrarOrden implements OnInit {
     }
   }
 
+  private aplicarDatosUsuarioSesion(): void {
+    if (this.esAdminOTecnico || this.pkOrden !== null || !this.usuarioSesion) return;
+
+    const idDepartamento = Number(this.usuarioSesion.id_departament || 0);
+    const idEmpleado     = Number(this.usuarioSesion.id_employee || 0);
+
+    if (idEmpleado && !this.listaEmpleados.some(e => Number(e.id_employee) === idEmpleado)) {
+      this.listaEmpleados.push({
+        id_employee: idEmpleado,
+        Name:        this.usuarioSesion.nombre_empleado || ''
+      });
+    }
+
+    this.formOrden.patchValue({
+      id_departaments: idDepartamento || '',
+      id_employee:     idEmpleado || ''
+    }, { emitEvent: false });
+
+    if (idDepartamento) {
+      this.cargarTiposOrdenPorDepartamento(idDepartamento);
+    }
+  }
+
+  private async cargarCategoriasPorArea(limpiarSeleccion: boolean = true, areaExplicita: number | null = null): Promise<void> {
+    const idArea = Number(areaExplicita ?? this.formOrden.get('id_area')?.value ?? 0);
+
+    if (limpiarSeleccion) {
+      this.formOrden.get('id_cat_machines')?.setValue('', { emitEvent: false });
+      this.formOrden.get('id_machines')?.setValue('', { emitEvent: false });
+      this.listaMaquinas = [];
+    }
+
+    if (!idArea) {
+      this.listacatalogoMaquina = [];
+      this.ch.detectChanges();
+      return;
+    }
+
+    try {
+      const respuesta: any = await this.ordenes.obtenerCategoriasMaquinaPorArea(idArea).toPromise();
+      const datos = respuesta?.categorias || [];
+      this.listacatalogoMaquina = Array.isArray(datos) ? datos : [];
+    } catch (error) {
+      this.listacatalogoMaquina = [];
+    } finally {
+      this.ch.detectChanges();
+    }
+  }
+
   private cargarMaquinasFiltradas(limpiarSeleccion: boolean = true): void {
-    const idArea = this.formOrden.get('id_area')?.value;
+    const idArea       = this.formOrden.get('id_area')?.value;
     const idCatMaquina = this.formOrden.get('id_cat_machines')?.value;
 
     if (!idArea || !idCatMaquina) {
       this.listaMaquinas = [];
       if (limpiarSeleccion) {
-        this.formOrden.get('id_machines')?.setValue('');
+        this.formOrden.get('id_machines')?.setValue('', { emitEvent: false });
       }
       return;
     }
@@ -186,6 +330,9 @@ export class RegistrarOrden implements OnInit {
       (respuesta: any) => {
         const datos = respuesta?.listamaquinas || respuesta?.maquinas || respuesta?.data || respuesta;
         this.listaMaquinas = Array.isArray(datos) ? datos : [];
+        if (limpiarSeleccion) {
+          this.formOrden.get('id_machines')?.setValue('', { emitEvent: false });
+        }
         this.ch.detectChanges();
       },
       error => {
@@ -193,6 +340,96 @@ export class RegistrarOrden implements OnInit {
         this.ch.detectChanges();
       }
     );
+  }
+
+  private cargarEmpleadosFiltrados(limpiarSeleccion: boolean = true): void {
+    const idDepartamento = this.formOrden.get('id_departaments')?.value;
+
+    if (!idDepartamento) {
+      this.listaEmpleados = [];
+      if (limpiarSeleccion) {
+        this.formOrden.get('id_employee')?.setValue('');
+      }
+      return;
+    }
+
+    if (limpiarSeleccion) {
+      this.formOrden.get('id_employee')?.setValue('');
+    }
+
+    this.ordenes.obtenerEmpleadosPorDepartamento(idDepartamento).toPromise().then(
+      (respuesta: any) => {
+        const datos = respuesta?.listaempleados || respuesta?.empleados;
+        this.listaEmpleados = Array.isArray(datos) ? datos : [];
+        this.ch.detectChanges();
+      },
+      error => {
+        this.listaEmpleados = [];
+        this.ch.detectChanges();
+      }
+    );
+  }
+
+  private cargarUsuariosFiltrados(limpiarSeleccion: boolean = true): void {
+    const idDepartamento = this.formOrden.get('id_departaments')?.value;
+
+    if (!idDepartamento) {
+      this.listaUsuarios = [];
+      if (limpiarSeleccion) {
+        this.formOrden.get('id_users')?.setValue('');
+      }
+      return;
+    }
+
+    if (limpiarSeleccion) {
+      this.formOrden.get('id_users')?.setValue('');
+    }
+
+    this.ordenes.obtenerUsuariosPorDepartamento(idDepartamento).toPromise().then(
+      (respuesta: any) => {
+        const datos = respuesta?.listausuarios || respuesta?.usuarios;
+        this.listaUsuarios = Array.isArray(datos) ? datos : [];
+        this.ch.detectChanges();
+      },
+      error => {
+        this.listaUsuarios = [];
+        this.ch.detectChanges();
+      }
+    );
+  }
+
+  private async cargarTiposOrdenPorDepartamento(idDepartamento: number, conservarSeleccion: boolean = false): Promise<void> {
+    if (!idDepartamento) return;
+
+    try {
+      const respuesta: any = await this.ordenes.obtenerTiposOrdenPorDepartamento(idDepartamento).toPromise();
+      const datos = respuesta?.tipos_orden || [];
+      this.listatipoOrden = Array.isArray(datos) ? datos : [];
+
+      if (this.listatipoOrden.length === 1) {
+        this.formOrden.get('id_type_orders')?.setValue(this.listatipoOrden[0].id_type_orders, { emitEvent: false });
+        this.tipoOrdenBloqueado = true;
+      } else {
+        this.tipoOrdenBloqueado = false;
+        if (!conservarSeleccion) {
+          const valorActual = Number(this.formOrden.get('id_type_orders')?.value || 0);
+          const sigueValido = this.listatipoOrden.some(t => Number(t.id_type_orders) === valorActual);
+
+          if (!sigueValido) {
+            const mantenimientoGeneral = this.listatipoOrden.find(t => Number(t.id_type_orders) === 3);
+            const valorPorDefecto = (!this.esAdminOTecnico && mantenimientoGeneral)
+              ? mantenimientoGeneral.id_type_orders
+              : '';
+            this.formOrden.get('id_type_orders')?.setValue(valorPorDefecto, { emitEvent: false });
+          }
+        }
+      }
+
+      this.actualizarValidadoresPorTipoOrden();
+      this.ch.detectChanges();
+    } catch (error) {
+      this.tipoOrdenBloqueado = false;
+    }
   }
 
   public async obtenerDetalleOrden(pkOrden: number): Promise<void> {
@@ -205,20 +442,22 @@ export class RegistrarOrden implements OnInit {
       const respuesta: any = await this.ordenes.obtenerDetalleOrden(pkOrden).toPromise();
       const orden = respuesta.orden || respuesta;
       const evidencias = respuesta.evidencias || [];
-
-      // Asignar el estado de la orden
       this.idStatusOrder = Number(orden.id_status_order || orden.id_cat_status_order || 0);
 
       const asignados = respuesta.usuariosAsignados || orden?.usuariosAsignados || [];
-      
+
       if (Array.isArray(asignados)) {
         this.usuariosAsignados = asignados.map((u: any) => typeof u === 'string' ? u : (u.Name || u.name || ''));
       } else {
         this.usuariosAsignados = [];
       }
 
-      const idArea = orden.id_area || orden.id_areas;
+      const idArea       = orden.id_area || orden.id_areas;
       const idCatMaquina = orden.id_cat_machines || orden.id_cat_machine || orden.id_catalogo_maquina;
+
+      if (idArea && this.esAdminOTecnico) {
+        await this.cargarCategoriasPorArea(false, Number(idArea));
+      }
 
       if (idArea && idCatMaquina) {
         try {
@@ -230,31 +469,64 @@ export class RegistrarOrden implements OnInit {
         }
       }
 
+      const idDepartamento = orden.id_departaments || orden.id_departament;
+
+      if (idDepartamento) {
+        try {
+          const [resEmp, resUsr]: any = await Promise.all([
+            this.ordenes.obtenerEmpleadosPorDepartamento(idDepartamento).toPromise(),
+            this.ordenes.obtenerUsuariosPorDepartamento(idDepartamento).toPromise()
+          ]);
+          const datosEmp = resEmp?.listaempleados || resEmp?.empleados || resEmp?.data || resEmp;
+          const datosUsr = resUsr?.listausuarios || resUsr?.usuarios || resUsr?.data || resUsr;
+
+          this.listaEmpleados = Array.isArray(datosEmp) ? datosEmp : [];
+          this.listaUsuarios  = Array.isArray(datosUsr) ? datosUsr : [];
+        } catch (error) {
+          this.listaEmpleados = [];
+          this.listaUsuarios  = [];
+        }
+      }
+
+      if (orden.id_employee && !this.listaEmpleados.some(e => Number(e.id_employee) === Number(orden.id_employee))) {
+        if (orden.usuario) {
+          this.listaEmpleados.push({
+            id_employee: orden.id_employee,
+            Name: orden.usuario
+          });
+        }
+      }
+
       this.formOrden.patchValue({
-        id_area: idArea,
-        id_type_orders: orden.id_type_orders,
-        id_cat_machines: idCatMaquina,
-        id_machines: orden.id_machines,
-        id_priority: orden.id_priority,
-        id_employee: orden.id_employee,
-        id_departaments: orden.id_departaments,
+        id_area:              idArea || '',
+        id_type_orders:       orden.id_type_orders,
+        id_cat_machines:      idCatMaquina || '',
+        id_machines:          orden.id_machines || '',
+        id_priority:          orden.id_priority,
+        id_employee:          orden.id_employee,
+        delivery_date:        orden.delivery_date ? String(orden.delivery_date).substring(0, 10) : '',
+        id_users:             orden.id_users || '',
+        id_departaments:      orden.id_departaments,
         id_type_maintenances: orden.id_type_maintenances,
-        problem_description: orden.problem_description,
-        conclusion: orden.conclusion
+        problem_description:  orden.problem_description,
+        conclusion:           orden.conclusion
       }, { emitEvent: false });
 
-      // Si la orden ya está finalizada o cancelada, deshabilitar edición
+      this.actualizarValidadoresPorTipoOrden();
+
       if (this.esOrdenFinalizadaOCancelada || !this.puedeEditar) {
-        this.formOrden.disable();
+        this.formOrden.disable({ emitEvent: false });
       } else {
-        this.formOrden.enable();
+        this.formOrden.enable({ emitEvent: false });
       }
+
+      const baseStorageUrl = api.replace(/\/api\/?$/, '');
 
       this.images = Array.isArray(evidencias) ? evidencias.map((img: any) => {
         const rutaRelativa = img.url_evidence_image || img.url || '';
-        const urlFinal = rutaRelativa.startsWith('http') || rutaRelativa.startsWith('data:') 
-          ? rutaRelativa 
-          : `http://localhost:8000/storage/${rutaRelativa.replace(/^\/?storage\//, '')}`;
+        const urlFinal = rutaRelativa.startsWith('http') || rutaRelativa.startsWith('data:')
+          ? rutaRelativa
+          : `${baseStorageUrl}/storage/${rutaRelativa.replace(/^\/?storage\//, '')}`;
 
         return {
           id_eviden_order: img.id_eviden_order || 0,
@@ -264,7 +536,7 @@ export class RegistrarOrden implements OnInit {
           progreso: 100
         };
       }) : [];
-      
+
       this.ch.detectChanges();
 
       setTimeout(() => {
@@ -283,15 +555,27 @@ export class RegistrarOrden implements OnInit {
     const respuesta: any = await this.ordenes.obtenerRecursosRegistroOrden().toPromise();
     const recursos = respuesta?.recursos || respuesta;
 
-    this.listaAreas             = Array.isArray(recursos?.listaareas) ? recursos.listaareas : [];
-    this.listaMaquinas          = Array.isArray(recursos?.listamaquinas) ? recursos.listamaquinas : [];
-    this.listaDepartamentos     = Array.isArray(recursos?.listadepartamentos) ? recursos.listadepartamentos : [];
-    this.listaEmpleados         = Array.isArray(recursos?.listaempleados) ? recursos.listaempleados : [];
-    this.listatipoMantenimiento = Array.isArray(recursos?.listatipomantenimiento) ? recursos.listatipomantenimiento : [];
-    this.listatipoOrden         = Array.isArray(recursos?.listatipoorden) ? recursos.listatipoorden : [];
-    this.listaprioridadOrden    = Array.isArray(recursos?.listaprioridadorden) ? recursos.listaprioridadorden : [];
-    this.listacatalogoMaquina   = Array.isArray(recursos?.listacatalogomaquina) ? recursos.listacatalogomaquina : [];
-    
+    this.listaAreas               = Array.isArray(recursos?.listaareas)
+      ? recursos.listaareas.filter((a: any) => Number(a.id_area) !== 0)
+      : [];
+    this.listaMaquinas            = [];
+    this.listaDepartamentos       = Array.isArray(recursos?.listadepartamentos) ? recursos.listadepartamentos : [];
+    this.listaEmpleados           = [];
+    this.listaUsuarios            = [];
+    this.listatipoMantenimiento   = Array.isArray(recursos?.listatipomantenimiento) ? recursos.listatipomantenimiento : [];
+    this.listatipoOrden           = Array.isArray(recursos?.listatipoorden) ? recursos.listatipoorden : [];
+    this.listaprioridadOrden      = Array.isArray(recursos?.listaprioridadorden) ? recursos.listaprioridadorden : [];
+    this.listacatalogoMaquinaBase = Array.isArray(recursos?.listacatalogomaquina) ? recursos.listacatalogomaquina : [];
+    this.listacatalogoMaquina     = this.esAdminOTecnico ? [] : [...this.listacatalogoMaquinaBase];
+
+    if (this.pkOrden === null && this.listatipoOrden.length === 1) {
+      this.formOrden.get('id_type_orders')?.setValue(this.listatipoOrden[0].id_type_orders, { emitEvent: false });
+      this.tipoOrdenBloqueado = true;
+    } else {
+      this.tipoOrdenBloqueado = false;
+    }
+
+    this.actualizarValidadoresPorTipoOrden();
     this.ch.detectChanges();
   }
 
@@ -399,7 +683,7 @@ export class RegistrarOrden implements OnInit {
             this.ch.detectChanges();
             this.messages.cerrarMensajes();
           }
-        }, 
+        },
         error => {
           console.error('Error al eliminar evidencia:', error);
           this.messages.mensajeGenerico('Ocurrió un error al eliminar la evidencia.', 'error');
@@ -414,8 +698,7 @@ export class RegistrarOrden implements OnInit {
       return;
     }
 
-    this.messages.mensajeConfirmacionCustom(
-      '¿Está seguro de registrar la orden con evidencias?', 'question', 'Registrar orden'
+    this.messages.mensajeConfirmacionCustom('¿Está seguro de registrar la orden con evidencias?', 'question', 'Registrar orden'
     ).then(res => {
       if (!res.isConfirmed) return;
 
@@ -423,7 +706,10 @@ export class RegistrarOrden implements OnInit {
 
       const formData = new FormData();
       Object.keys(this.formOrden.value).forEach(key => {
-        formData.append(key, this.formOrden.value[key]);
+        const valor = this.formOrden.value[key];
+        if (valor !== null && valor !== undefined && valor !== '') {
+          formData.append(key, valor);
+        }
       });
 
       this.files.forEach(file => {
@@ -452,15 +738,12 @@ export class RegistrarOrden implements OnInit {
 
   protected actualizarOrden(): void {
     if (!this.puedeEditar || this.esOrdenFinalizadaOCancelada) {
-      this.messages.mensajeGenerico('La orden está finalizada o no cuentas con los permisos necesarios.', 'error', 'Acceso denegado'
-      );
+      this.messages.mensajeGenerico('La orden está finalizada o no cuentas con los permisos necesarios.', 'error', 'Acceso denegado');
       return;
     }
 
     if (this.formOrden.invalid) {
-      this.messages.mensajeGenerico(
-        'Aún hay campos vacíos o que no cumplen con la estructura correcta.', 'info', 
-        'Los campos requeridos están marcados con un *'
+      this.messages.mensajeGenerico('Aún hay campos vacíos o que no cumplen con la estructura correcta.', 'info', 'Los campos requeridos están marcados con un *'
       );
       return;
     }
@@ -473,7 +756,10 @@ export class RegistrarOrden implements OnInit {
 
       const formData = new FormData();
       Object.keys(this.formOrden.value).forEach(key => {
-        formData.append(key, this.formOrden.value[key]);
+        const valor = this.formOrden.value[key];
+        if (valor !== null && valor !== undefined && valor !== '') {
+          formData.append(key, valor);
+        }
       });
 
       formData.append('pkOrden', String(this.pkOrden));
@@ -493,7 +779,7 @@ export class RegistrarOrden implements OnInit {
           }
 
           this.obtenerDetalleOrden(id).then(() => {
-            this.messages.mensajeGenerico(respuesta?.mensaje || respuesta?.mensajes || 'Actualizado con éxito', 'success', respuesta?.title || 'Éxito');
+            this.messages.mensajeGenerico(respuesta.mensajes, 'success', respuesta.title);
           });
         },
         error: (error) => {
@@ -509,11 +795,13 @@ export class RegistrarOrden implements OnInit {
     if (!this.puedeEditar || this.esOrdenFinalizadaOCancelada) return;
 
     this.modal.abrirModalConComponente(AsignarOrden, {
-      pkOrden: this.pkOrden, 
-      folio: `ORD-${this.pkOrden}`, 
+      pkOrden: this.pkOrden,
+      folio: `ORD-${this.pkOrden}`,
       onAsignacionExitosa: () => {
         setTimeout(() => {
-          this.obtenerDetalleOrden(this.pkOrden);
+          this.obtenerDetalleOrden(this.pkOrden).then(() => {
+            this.ch.detectChanges();
+          });
         }, 0);
       }
     }, 'md-modal');

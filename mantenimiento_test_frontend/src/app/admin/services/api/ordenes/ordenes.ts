@@ -39,10 +39,6 @@ export class OrdenesService {
     return this.http.delete<any>(`${api}/ordenes/eliminarEvidenciaOrden/${id_eviden_order}`);
   }
 
-  public cancelarOrden(id: number): Observable<any> {
-    return this.http.post<any>(`${api}/ordenes/cancelarOrden/${id}`, {});
-  }
-
   public obtenerUsuariosAsignacion($pkOrden: number): Observable<any> {
     return this.http.get<any>(`${api}/ordenes/obtenerUsuariosAsignacion/${$pkOrden}`);
   }
@@ -81,8 +77,23 @@ export class OrdenesService {
     });
   }
 
-  // === NUEVO MÉTODO AÑADIDO PARA ENVIAR PDF AL CHAT ===
   public enviarPdfAlChat(idOrder: number): Observable<any> {
     return this.http.post<any>(`${api}/ordenes/enviarPdfAlChat`, { id_order: idOrder });
+  }
+  
+  public obtenerEmpleadosPorDepartamento(idDepartamento: number): Observable<any> {
+    return this.http.get<any>(`${api}/ordenes/empleadosPorDepartamento/${idDepartamento}`);
+  }
+
+  public obtenerUsuariosPorDepartamento(idDepartamento: number): Observable<any> {
+    return this.http.get<any>(`${api}/ordenes/usuariosPorDepartamento/${idDepartamento}`);
+  }
+
+  public obtenerTiposOrdenPorDepartamento(idDepartamento: number): Observable<any> {
+    return this.http.get<any>(`${api}/ordenes/tiposOrdenPorDepartamento/${idDepartamento}`);
+  }
+
+  public obtenerCategoriasMaquinaPorArea(pkArea: number): Observable<any> {
+    return this.http.get<any>(`${api}/ordenes/categoriasMaquinaPorArea/${pkArea}`);
   }
 }

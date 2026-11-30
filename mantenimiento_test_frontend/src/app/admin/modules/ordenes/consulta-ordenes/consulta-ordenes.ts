@@ -4,17 +4,23 @@ import { FormsModule } from '@angular/forms';
 import { ModalService } from '../../../services/modal/modal';
 import { MessagesService } from '../../../services/messages/messages';
 import { OrdenesService } from '../../../services/api/ordenes/ordenes';
-import { AreasService } from '../../../services/api/areas/areas';
 import { UsuariosService } from '../../../services/api/usuarios/usuarios';
 import { RegistrarOrden } from '../registrar-orden/registrar-orden';
 import { Router } from '@angular/router';
+import { FullCalendarModule } from '@fullcalendar/angular';
+import { CalendarOptions, EventClickArg } from '@fullcalendar/core';
+import dayGridPlugin from '@fullcalendar/daygrid';
+import timeGridPlugin from '@fullcalendar/timegrid';
+import listPlugin from '@fullcalendar/list';
+import interactionPlugin from '@fullcalendar/interaction';
+import esLocale from '@fullcalendar/core/locales/es';
 import gsap from 'gsap';
 
 declare var bootstrap: any;
 
 @Component({
   selector: 'app-consulta-ordenes',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, FullCalendarModule],
   standalone: true,
   templateUrl: './consulta-ordenes.html',
   styleUrl: './consulta-ordenes.css',
@@ -25,26 +31,50 @@ export class ConsultaOrdenes implements OnInit, OnDestroy {
   protected datosTabla: any = [];
   private intervalo: any;
 
-  protected listaAreas: any[] = [];
-  protected listaStatus: any[] = [];
+  protected listaAreas:      any[] = [];
+  protected listaTiposOrden: any[] = [];
+  protected listaStatus:     any[] = [];
 
-  protected id_area: any = '';
-  protected id_status: any = '';
+  protected id_area:       any = 0;
+  protected id_tipo_orden: any = 0;
+  protected id_status:     any = '';
 
-  protected puedeEditar: boolean = false;
-  protected puedeCancelar: boolean = false;
-  protected puedeEliminar: boolean = false;
+  protected esAdminOTecnico: boolean = false;
+  protected puedeEditar:     boolean = false;
+  protected puedeCancelar:   boolean = false;
+  protected puedeEliminar:   boolean = false;
 
-  // Propiedades para buscador y paginación
-  protected textoBusqueda: string = '';
-  protected paginaActual: number = 1;
+  protected textoBusqueda:  string = '';
+  protected paginaActual:   number = 1;
   protected itemsPorPagina: number = 5;
+
+  protected calendarOptions: CalendarOptions = {
+    plugins: [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin],
+    initialView: 'dayGridMonth',
+    locale: esLocale,
+    headerToolbar: {
+      left: 'prev,next today',
+      center: 'title',
+      right: 'dayGridMonth,timeGridWeek,listWeek'
+    },
+    buttonText: {
+      today: 'Hoy',
+      month: 'Mes',
+      week: 'Semana',
+      list: 'Lista'
+    },
+    height: 'auto',
+    navLinks: true,
+    editable: false,
+    dayMaxEvents: true,
+    events: [],
+    eventClick: (info: EventClickArg) => this.manejarClicEventoCalendario(info)
+  };
 
   constructor(
     private modal: ModalService,
     private messages: MessagesService,
     private ch: ChangeDetectorRef,
-    private areas: AreasService,
     private ordenes: OrdenesService,
     private usuarios: UsuariosService,
     private router: Router,
@@ -53,17 +83,65 @@ export class ConsultaOrdenes implements OnInit, OnDestroy {
   async ngOnInit(): Promise<any> {
     this.messages.mensajeEsperar();
     await this.verificarPermisosUsuario();
-    await this.obtenerListaAreas();
-    await this.obtenerStatusOrdenes(); 
+    await this.obtenerCatalogosFiltros();
+    await this.obtenerStatusOrdenes();
+
+    if (this.id_status !== '') {
+      await this.ObtenerListaGeneralOrdenes();
+    }
 
     this.messages.cerrarMensajes();
-    
-    this.repetitiveInstruction(); 
+    this.repetitiveInstruction();
   }
 
   ngOnDestroy(): void {
     if (this.intervalo) {
       clearInterval(this.intervalo);
+    }
+  }
+
+  get esVistaSinMaquina(): boolean {
+    return Number(this.id_tipo_orden) === 3;
+  }
+
+  get esVistaCalendarioPreventivo(): boolean {
+    return this.esAdminOTecnico && Number(this.id_tipo_orden) === 7;
+  }
+
+  private actualizarEventosCalendario(): void {
+    if (!this.esVistaCalendarioPreventivo) return;
+
+    const eventos = (this.ordenesFiltradas || []).map((orden: any) => {
+      const fechaEvento = orden.delivery_date || orden.start_date || orden.created_at;
+      const tieneFechaEntrega = Boolean(orden.delivery_date);
+      const areaTexto = orden.area && orden.area !== 'Mantenimiento General' ? ` [${orden.area}]` : '';
+      const maquinaTexto = orden.machines && orden.machines !== 'N/A' ? ` - ${orden.machines}` : '';
+
+      return {
+        id: String(orden.id_order),
+        title: `${orden.folio}${areaTexto}${maquinaTexto} (${orden.Name || 'Solicitante'})`,
+        start: fechaEvento,
+        allDay: true,
+        backgroundColor: tieneFechaEntrega ? '#198754' : '#fd7e14',
+        borderColor: tieneFechaEntrega ? '#198754' : '#fd7e14',
+        textColor: '#ffffff',
+        extendedProps: {
+          id_order: orden.id_order,
+          tieneFechaEntrega
+        }
+      };
+    });
+
+    this.calendarOptions = {
+      ...this.calendarOptions,
+      events: eventos
+    };
+  }
+
+  private manejarClicEventoCalendario(info: EventClickArg): void {
+    const idOrder = Number(info.event.extendedProps?.['id_order'] || info.event.id);
+    if (idOrder) {
+      this.abrirModalRegistrarOrdenes(idOrder);
     }
   }
 
@@ -73,41 +151,47 @@ export class ConsultaOrdenes implements OnInit, OnDestroy {
       const permisos: string[] = respuesta?.permisos || [];
       const rolUsuario = Number(respuesta?.id_rol_users || 1);
 
-      const esAdminOTecnico = (rolUsuario === 2 || rolUsuario === 3);
-      this.puedeEditar = esAdminOTecnico || permisos.includes('editar_orden');
-      this.puedeCancelar = esAdminOTecnico || permisos.includes('cancelar_orden');
-      this.puedeEliminar = esAdminOTecnico || permisos.includes('eliminar_orden');
+      this.esAdminOTecnico = (rolUsuario === 2 || rolUsuario === 3);
+      this.puedeEditar     = this.esAdminOTecnico || permisos.includes('editar_orden');
+      this.puedeCancelar   = this.esAdminOTecnico || permisos.includes('cancelar_orden');
+      this.puedeEliminar   = this.esAdminOTecnico || permisos.includes('eliminar_orden');
     } catch (error) {
-      this.puedeEditar = false;
-      this.puedeCancelar = false;
-      this.puedeEliminar = false;
+      this.esAdminOTecnico = false;
+      this.puedeEditar     = false;
+      this.puedeCancelar   = false;
+      this.puedeEliminar   = false;
     }
   }
 
   private repetitiveInstruction(): void {
     this.intervalo = setInterval(() => {
-      if (this.id_area == '' || this.id_status == '') {
+      if (this.id_status === '') {
         this.datosTabla = [];
         return;
       }
 
       if (navigator.onLine) this.ObtenerListaGeneralOrdenes();
-    }, 10000|                                                                                                                                                                                                                                                                                                                                0);
+    }, 10000);
   }
 
   private async obtenerStatusOrdenes(): Promise<any> {
     return this.ordenes.obtenerStatusOrdenes().toPromise().then(
       respuesta => {
         this.listaStatus = respuesta.ordenes || [];
+        if (this.listaStatus.length > 0 && this.id_status === '') {
+          this.id_status = this.listaStatus[0].id_status_order;
+        }
         this.ch.markForCheck();
       }
     );
   }
 
-  private async obtenerListaAreas(): Promise<any> {
-    return this.areas.obtenerListaAreas().toPromise().then(
-      respuesta => {
-        this.listaAreas = respuesta.areas || [];
+  private async obtenerCatalogosFiltros(): Promise<any> {
+    return this.ordenes.obtenerRecursosRegistroOrden().toPromise().then(
+      (respuesta: any) => {
+        const recursos = respuesta?.recursos || respuesta;
+        this.listaAreas      = Array.isArray(recursos?.listaareas) ? recursos.listaareas : [];
+        this.listaTiposOrden = Array.isArray(recursos?.listatipoorden) ? recursos.listatipoorden : [];
         this.ch.markForCheck();
       }
     );
@@ -116,8 +200,9 @@ export class ConsultaOrdenes implements OnInit, OnDestroy {
   protected async busquedaFiltros(): Promise<any> {
     clearInterval(this.intervalo);
 
-    if (this.id_area == '' || this.id_status == '') return;
+    if (this.id_status === '') return;
 
+    this.paginaActual = 1;
     this.messages.mensajeEsperar();
     await this.ObtenerListaGeneralOrdenes().then(() => {
       this.messages.cerrarMensajes();
@@ -127,13 +212,15 @@ export class ConsultaOrdenes implements OnInit, OnDestroy {
 
   protected async ObtenerListaGeneralOrdenes(): Promise<any> {
     const data = {
-      pkArea: this.id_area,
-      pkStatus: this.id_status
+      pkArea:      Number(this.id_area) || 0,
+      pkTipoOrden: Number(this.id_tipo_orden) || 0,
+      pkStatus:    this.id_status
     };
 
     return this.ordenes.ObtenerListaGeneralOrdenes(data).toPromise()
       .then((respuesta: any) => {
         this.datosTabla = respuesta?.ordenes ?? [];
+        this.actualizarEventosCalendario();
         this.ch.markForCheck();
       })
       .catch(error => {
@@ -141,39 +228,14 @@ export class ConsultaOrdenes implements OnInit, OnDestroy {
       });
   }
 
-  protected cancelarOrden(id_order: number): void {
-    if (!this.puedeCancelar) {
-      this.messages.mensajeGenerico(
-        'No tienes el permiso del administrador, contacta al administrador para que te lo autorice.',
-        'error',
-        'Acceso denegado'
-      );
-      return;
-    }
+  protected onBuscarInput(): void {
+    this.paginaActual = 1;
+    this.actualizarEventosCalendario();
+  }
 
-    this.messages.mensajeConfirmacionCustom(
-      '¿Está seguro de continuar con la cancelación del orden?',
-      'question', 'Cancelar orden'
-    ).then(res => {
-      if (!res.isConfirmed) return;
-
-      this.messages.mensajeEsperar();
-
-      this.ordenes.cancelarOrden(id_order).subscribe({
-        next: (respuesta: any) => {
-          this.messages.mensajeGenerico(
-            respuesta.mensaje, 'success', 'Cancelar orden'
-          );
-          this.ObtenerListaGeneralOrdenes();
-        },
-        error: (error) => {
-          this.messages.mensajeGenerico(
-            error?.error?.mensaje || 'Ocurrió un error al cancelar el orden.',
-            'error'
-          );
-        }
-      });
-    });
+  protected limpiarBusqueda(): void {
+    this.textoBusqueda = '';
+    this.actualizarEventosCalendario();
   }
 
   protected eliminarOrden(id_order: number): void {
@@ -186,7 +248,6 @@ export class ConsultaOrdenes implements OnInit, OnDestroy {
       return;
     }
 
-    // 1. Mostrar confirmación previa
     this.messages.mensajeConfirmacionCustom(
       '¿Está seguro de que desea eliminar permanentemente esta orden? Esta acción no se puede deshacer.',
       'warning',
@@ -194,13 +255,11 @@ export class ConsultaOrdenes implements OnInit, OnDestroy {
     ).then(res => {
       if (!res.isConfirmed) return;
 
-      // 2. Localizar el botón de la fila seleccionada y activar animación CSS
       const btnDeleteElem = document.getElementById(`btnDelete_${id_order}`);
       if (btnDeleteElem) {
         btnDeleteElem.setAttribute('data-running', 'true');
       }
 
-      // 3. Esperar a que la animación de la papelera complete su ciclo (2000 ms)
       setTimeout(() => {
         this.messages.mensajeEsperar();
 
@@ -214,7 +273,6 @@ export class ConsultaOrdenes implements OnInit, OnDestroy {
             this.ObtenerListaGeneralOrdenes();
           },
           error: (error) => {
-            // Reiniciar estado del botón si ocurrió un error
             if (btnDeleteElem) {
               btnDeleteElem.setAttribute('data-running', 'false');
             }
@@ -243,7 +301,7 @@ export class ConsultaOrdenes implements OnInit, OnDestroy {
     if (button) {
       gsap.killTweensOf(button);
       button.classList.remove('done', 'animating');
-      
+
       gsap.set(button, {
         '--rotate': '0deg',
         '--y': '0px',
@@ -354,8 +412,15 @@ export class ConsultaOrdenes implements OnInit, OnDestroy {
   }
 
   getAreaNombre(id: any): string {
-    const a = this.listaAreas?.find(x => x.id_area == id);
+    if (Number(id) === 0 || id === '' || id === null || id === undefined) return 'Todas las áreas';
+    const a = this.listaAreas?.find(x => Number(x.id_area) === Number(id));
     return a ? a.area : '';
+  }
+
+  getTipoOrdenNombre(id: any): string {
+    if (Number(id) === 0 || id === '' || id === null || id === undefined) return 'Todos los tipos';
+    const t = this.listaTiposOrden?.find(x => Number(x.id_type_orders) === Number(id));
+    return t ? t.type_orders : '';
   }
 
   public abrirModalRegistrarOrdenes(pkOrden: number | null = null): void {
@@ -394,7 +459,7 @@ export class ConsultaOrdenes implements OnInit, OnDestroy {
       return this.datosTabla;
     }
     const query = this.textoBusqueda.toLowerCase();
-    return this.datosTabla.filter((orden: any) => 
+    return this.datosTabla.filter((orden: any) =>
       (orden.folio && orden.folio.toLowerCase().includes(query)) ||
       (orden.machines && orden.machines.toLowerCase().includes(query)) ||
       (orden.Departament_ES && orden.Departament_ES.toLowerCase().includes(query)) ||

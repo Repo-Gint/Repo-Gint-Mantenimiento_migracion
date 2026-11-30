@@ -18,10 +18,10 @@ export class RegistrarCatmaquina implements OnInit {
   protected formCatMaquina!: FormGroup;
 
   constructor(
-    private modal: ModalService,
-    private ch: ChangeDetectorRef,
-    private fb: FormBuilder,
-    private messages: MessagesService,
+    private modal:       ModalService,
+    private ch:          ChangeDetectorRef,
+    private fb:          FormBuilder,
+    private messages:    MessagesService,
     private catmaquinas: CatmaquinasService
   ) {}
 

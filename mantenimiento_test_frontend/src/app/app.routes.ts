@@ -1,77 +1,93 @@
 import { Routes } from '@angular/router';
-import { Login } from './auth/login/login';
 import { AuthGuard } from './guards/admin-auth-guard';
-import { Home } from './admin/home/home';
-import { ConsultarUsuarios } from './admin/modules/usuarios/consultar-usuarios/consultar-usuarios';
-import { ConsultaAreas } from './admin/modules/catalogos/areas/consulta-areas/consulta-areas';
-import { ConsultaDepartamentos } from './admin/modules/catalogos/departamentos/consulta-departamentos/consulta-departamentos';
-import { ConsultaMaquinas } from './admin/modules/catalogos/maquinas/consulta-maquinas/consulta-maquinas';
-import { ConsultaMonedas } from './admin/modules/catalogos/monedas/consulta-monedas/consulta-monedas';
-import { ConsultaTipoOrden } from './admin/modules/catalogos/tipo-orden/consulta-tipo-orden/consulta-tipo-orden';
-import { ConsultaTipoMantenimiento } from './admin/modules/catalogos/tipo-mantenimiento/consulta-tipo-mantenimiento/consulta-tipo-mantenimiento';
-import { ConsultarCatmaquinas } from './admin/modules/catalogos/catmaquinas/consultar-catmaquinas/consultar-catmaquinas';
-import { ConsultaOrdenes } from './admin/modules/ordenes/consulta-ordenes/consulta-ordenes';
-import { ChatOrdenesComponent } from './admin/modules/ordenes/chat-orders/chat-orders';
 
 export const routes: Routes = [
 	{
 		path: 'login',
-		component: Login
+		loadComponent: () => import('./auth/login/login').then(m => m.Login)
 	},
 	{
 		path: '',
-		component: Home,
+		loadComponent: () => import('./admin/home/home').then(m => m.Home),
 		canActivate: [AuthGuard],
 		canActivateChild: [AuthGuard],
 		children: [
 			{
-			path: 'consulta-usuarios',
-			component: ConsultarUsuarios
+				path: 'consulta-usuarios',
+				loadComponent: () =>
+					import('./admin/modules/usuarios/consultar-usuarios/consultar-usuarios').then(
+						m => m.ConsultarUsuarios
+					)
 			},
-
 			{
 				path: 'consulta-areas',
-				component: 	ConsultaAreas
+				loadComponent: () =>
+					import('./admin/modules/catalogos/areas/consulta-areas/consulta-areas').then(
+						m => m.ConsultaAreas
+					)
 			},
-
 			{
 				path: 'consulta-departamentos',
-				component: ConsultaDepartamentos
+				loadComponent: () =>
+					import('./admin/modules/catalogos/departamentos/consulta-departamentos/consulta-departamentos').then(
+						m => m.ConsultaDepartamentos
+					)
 			},
-
 			{
 				path: 'consulta-maquinas',
-				component: ConsultaMaquinas
-			}, 
-
+				loadComponent: () =>
+					import('./admin/modules/catalogos/maquinas/consulta-maquinas/consulta-maquinas').then(
+						m => m.ConsultaMaquinas
+					)
+			},
 			{
 				path: 'consulta-catmaquinas',
-				component: ConsultarCatmaquinas
+				loadComponent: () =>
+					import('./admin/modules/catalogos/catmaquinas/consultar-catmaquinas/consultar-catmaquinas').then(
+						m => m.ConsultarCatmaquinas
+					)
 			},
-
 			{
-				path: 'consulta-monedas', 
-				component: ConsultaMonedas
+				path: 'consulta-monedas',
+				loadComponent: () =>
+					import('./admin/modules/catalogos/monedas/consulta-monedas/consulta-monedas').then(
+						m => m.ConsultaMonedas
+					)
 			},
-
 			{
 				path: 'consulta-tipo-orden',
-				component: ConsultaTipoOrden
+				loadComponent: () =>
+					import('./admin/modules/catalogos/tipo-orden/consulta-tipo-orden/consulta-tipo-orden').then(
+						m => m.ConsultaTipoOrden
+					)
 			},
-
 			{
 				path: 'consulta-tipo-mantenimiento',
-				component: ConsultaTipoMantenimiento
+				loadComponent: () =>
+					import('./admin/modules/catalogos/tipo-mantenimiento/consulta-tipo-mantenimiento/consulta-tipo-mantenimiento').then(
+						m => m.ConsultaTipoMantenimiento
+					)
 			},
-
 			{
 				path: 'consulta-ordenes',
-				component: ConsultaOrdenes
+				loadComponent: () =>
+					import('./admin/modules/ordenes/consulta-ordenes/consulta-ordenes').then(
+						m => m.ConsultaOrdenes
+					)
 			},
-
 			{
-    			path: 'chat-ordenes/:pkOrden',
-    			component: ChatOrdenesComponent
+				path: 'chat-ordenes/:pkOrden',
+				loadComponent: () =>
+					import('./admin/modules/ordenes/chat-orders/chat-orders').then(
+						m => m.ChatOrdenesComponent
+					)
+			},
+			{
+				path: 'consultar-empleado',
+				loadComponent: () => 
+					import ('./admin/modules/catalogos/empleados/consultar-empleado/consultar-empleado').then(
+						m => m.ConsultarEmpleado
+					)
 			}
 		]
 	}

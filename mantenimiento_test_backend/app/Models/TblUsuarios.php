@@ -16,6 +16,7 @@ class TblUsuarios extends Model {
         'id_users',
         'id_rol_users',
         'id_employee', 
+        'id_departament',
         'password',
         'busines_mail',
         'active'

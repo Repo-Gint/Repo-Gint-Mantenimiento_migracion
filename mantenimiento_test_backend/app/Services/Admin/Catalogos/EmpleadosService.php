@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\Admin\Services\Catalogos;
+namespace App\Services\Admin\Catalogos;
 
 use App\Repositories\Admin\Catalogos\EmpleadosRepository;
 
@@ -28,16 +28,18 @@ class EmpleadosService
         );
     }
 
-    public function obtenerListaEmpleados()
+    public function obtenerListaEmpleados(array $filtros = [])
     {
-        $empleados = $this->empleadosRepository->obtenerListaEmpleados();
+        $idDepartamento = !empty($filtros['id_departament']) ? (int) $filtros['id_departament'] : null;
+        $estado         = $filtros['estado'] ?? 'todos';
+        $busqueda       = $filtros['busqueda'] ?? null;
 
-        return response()->json(
-            [
-                'empleados' => $empleados,
-                'mensaje'   => 'Se obtuvo la información correctamente de los empleados'
-            ]
-        );
+        $empleados = $this->empleadosRepository->obtenerListaEmpleados($idDepartamento, $estado, $busqueda);
+
+        return response()->json([
+            'empleados' => $empleados,
+            'mensaje'   => 'Se obtuvo la información correctamente de los empleados'
+        ]);
     }
 
     public function obtenerDetalleEmpleado(int $pkEmpleado)

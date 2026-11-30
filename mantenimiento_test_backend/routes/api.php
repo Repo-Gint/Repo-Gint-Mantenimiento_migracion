@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Route;
 // =========================================================================
 Route::post('/usuarios/login', [UsuariosController::class, 'login']);
 Route::get('/ordenes/calificar-solucion',                                                 [OrdenesController::class, 'calificarSolucionOrden']); 
+
 // =========================================================================
 // 2. RUTAS PROTEGIDAS 
 // =========================================================================
@@ -40,6 +41,10 @@ Route::middleware([AuthTokenMiddleware::class])->group(function () {
     Route::get('/ordenes/obtenerUsuariosAsignacion/{pkOrden}',                             [OrdenesController::class,          'obtenerUsuariosAsignacion']);
     Route::delete('/ordenes/eliminarOrden/{id_order}',                                     [OrdenesController::class,          'eliminarOrden']);
     Route::get('/ordenes/descargarPdfOrden/{id_order}',                                    [OrdenesController::class,          'descargarPdfOrden']);
+    Route::get('/ordenes/empleadosPorDepartamento/{idDepartamento}',                       [OrdenesController::class,          'obtenerEmpleadosPorDepartamento']);
+    Route::get('/ordenes/usuariosPorDepartamento/{idDepartamento}',                        [OrdenesController::class,          'obtenerUsuariosPorDepartamento']);
+    Route::get('/ordenes/tiposOrdenPorDepartamento/{idDepartamento}',                      [OrdenesController::class,          'obtenerTiposOrdenPorDepartamento']);
+    Route::get('/ordenes/categoriasMaquinaPorArea/{pkArea}',                               [OrdenesController::class,          'obtenerCategoriasMaquinaPorArea']);
 
     // Chat y Solución de Órdenes
     Route::get('/ordenes/obtenerMensajesOrden/{id_order}',                                 [OrdenesController::class,          'obtenerMensajesOrden']);
@@ -56,7 +61,8 @@ Route::middleware([AuthTokenMiddleware::class])->group(function () {
     Route::put('/usuarios/actualizarUsuario',                                              [UsuariosController::class,         'actualizarUsuario']);
     Route::get('/usuarios/cambiarStatusUsuario/{id}',                                      [UsuariosController::class,         'cambiarStatusUsuario']);
     Route::get('/usuarios/obtenerPermisosUsuarioActual',                                   [UsuariosController::class,         'obtenerPermisosUsuarioActual']);
-        
+    Route::get('/usuarios/obtenerEmpleadosPorDepartamento/{idDepartamento}',               [UsuariosController::class,         'obtenerEmpleadosPorDepartamento']);
+
     // Areas         
     Route::post('/areas/registrarArea',                                                    [AreasController::class,            'registrarArea']);
     Route::get('/areas/obtenerListaAreas',                                                 [AreasController::class,            'obtenerListaAreas']);
@@ -118,7 +124,7 @@ Route::middleware([AuthTokenMiddleware::class])->group(function () {
     Route::get('/empleados/obtenerListaEmpleados',                                         [EmpleadosController::class,          'obtenerListaEmpleados']);
     Route::get('/empleados/obtenerDetalleEmpleado/{pkEmpleado}',                           [EmpleadosController::class,          'obtenerDetalleEmpleado']);
     Route::put('/empleados/actualizarEmpleado',                                            [EmpleadosController::class,          'actualizarEmpleado']);
-    Route::get('/empleados/cambiarStatusMaquina/{id}',                                     [EmpleadosController::class,          'cambiarStatusMaquina']);
+    Route::get('/empleados/cambiarStatusEmpleado/{id}',                                     [EmpleadosController::class,          'cambiarStatusMaquina']);
 
     // Materiales 
     Route::post('/materiales/registrarMaterial',                                           [MaterialesController::class,         'registrarMaterial']);

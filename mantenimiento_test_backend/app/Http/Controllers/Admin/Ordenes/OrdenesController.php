@@ -17,10 +17,11 @@ class OrdenesController extends Controller
         $this->ordenesService = $ordenesService;
     }
 
-    public function obtenerRecursosRegistroOrden()
+    public function obtenerRecursosRegistroOrden(Request $request)
     {
         try {
-            return $this->ordenesService->obtenerRecursosRegistroOrden();
+            $idUser = $request->input('id_users_auth') ?? $request->attributes->get('id_users_auth');
+            return $this->ordenesService->obtenerRecursosRegistroOrden($idUser);
         } catch (Throwable $error) {
             Log::alert('*********************************************');
             Log::alert('Error al obtener información de Recursos registro ordenes');
@@ -115,11 +116,12 @@ class OrdenesController extends Controller
     public function ObtenerListaGeneralOrdenes(Request $request)
     {
         try {
-            $pkArea   = $request->input('pkArea');
-            $pkStatus = $request->input('pkStatus');
-            $idUser   = $request->input('id_users_auth') ?? $request->attributes->get('id_users_auth');
+            $pkArea      = (int)$request->input('pkArea', 0);
+            $pkStatus    = (int)$request->input('pkStatus', 1);
+            $pkTipoOrden = (int)$request->input('pkTipoOrden', 0);
+            $idUser      = (int)($request->input('id_users_auth') ?? $request->attributes->get('id_users_auth') ?? 0);
 
-            return $this->ordenesService->ObtenerListaGeneralOrdenes($pkArea, $pkStatus, $idUser);
+            return $this->ordenesService->ObtenerListaGeneralOrdenes($pkArea, $pkStatus, $idUser, $pkTipoOrden);
         } catch (Throwable $error) {
             Log::error('Error al obtener órdenes: ' . $error->getMessage());
 
@@ -178,9 +180,10 @@ class OrdenesController extends Controller
                 ], 403);
             }
 
-            $files = $request->file('images');
+            $files  = $request->file('images');
+            $idUser = $request->input('id_users_auth') ?? $request->attributes->get('id_users_auth');
 
-            return $this->ordenesService->actualizarOrden($request->all(), $files);
+            return $this->ordenesService->actualizarOrden($request->all(), $files, $idUser);
         } catch (Throwable $error) {
             Log::alert('*********************************************');
             Log::alert('Error al actualizar orden');
@@ -214,6 +217,22 @@ class OrdenesController extends Controller
             return response()->json([
                 'error'   => $error->getMessage(),
                 'mensaje' => 'Ocurrio un error interno'
+            ], 500);
+        }
+    }
+
+    public function obtenerEmpleadosPorDepartamento(int $idDepartamento)
+    {
+        try {
+            return $this->ordenesService->obtenerEmpleadosPorDepartamento($idDepartamento);
+        } catch (Throwable $error) {
+            Log::alert('*********************************************');
+            Log::alert('Error al filtrar empleados por departamento');
+            Log::alert($error);
+
+            return response()->json([
+                'error'   => $error->getMessage(),
+                'mensaje' => 'Ocurrió un error interno'
             ], 500);
         }
     }
@@ -347,6 +366,52 @@ class OrdenesController extends Controller
             return response()->json([
                 'mensaje' => 'Ocurrió un error interno al generar e insertar el PDF',
                 'error'   => $error->getMessage()
+            ], 500);
+        }
+    }
+
+    public function obtenerUsuariosPorDepartamento(int $idDepartamento)
+    {
+        try {
+            return $this->ordenesService->obtenerUsuariosPorDepartamento($idDepartamento);
+        } catch (\Throwable $error) {
+            Log::alert('*********************************************');
+            Log::alert('Error al obtener usuarios por departamento');
+            Log::alert($error);
+            return response()->json([
+                'error'   => $error,
+                'mensaje' => 'Ocurrió un error interno'
+            ], 500);
+        }
+    }
+
+    public function obtenerTiposOrdenPorDepartamento(Request $request, int $idDepartamento)
+    {
+        try {
+            $idUser = $request->input('id_users_auth') ?? $request->attributes->get('id_users_auth');
+            return $this->ordenesService->obtenerTiposOrdenPorDepartamento($idDepartamento, $idUser);
+        } catch (Throwable $error) {
+            Log::alert('*********************************************');
+            Log::alert('Error al obtener tipos de orden por departamento');
+            Log::alert($error);
+
+            return response()->json([
+                'error'   => $error->getMessage(),
+                'mensaje' => 'Ocurrió un error interno'
+            ], 500);
+        }
+    }
+
+    public function obtenerCategoriasMaquinaPorArea(Request $request, int $pkArea)
+    {
+        try {
+            $idUser = $request->input('id_users_auth') ?? $request->attributes->get('id_users_auth');
+            return $this->ordenesService->obtenerCategoriasMaquinaPorArea($pkArea, $idUser);
+        } catch (Throwable $error) {
+            Log::alert('Error al filtrar categorías de máquina por área: ' . $error->getMessage());
+            return response()->json([
+                'error'   => $error->getMessage(),
+                'mensaje' => 'Ocurrió un error interno'
             ], 500);
         }
     }

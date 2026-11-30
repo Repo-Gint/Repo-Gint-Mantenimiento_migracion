@@ -4,6 +4,7 @@ import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } 
 import { ActivatedRoute } from '@angular/router';
 import { MessagesService } from '../../../services/messages/messages';
 import { OrdenesService } from '../../../services/api/ordenes/ordenes';
+import { UsuariosService } from '../../../services/api/usuarios/usuarios';
 import { ModalService } from '../../../services/modal/modal';
 
 declare var bootstrap: any;
@@ -18,15 +19,19 @@ declare var bootstrap: any;
 export class ChatOrdenesComponent implements OnInit {
   @Input() pkOrden: any = null;
 
-  protected datosTabla:       any [] = []; 
-  protected formChat!:        FormGroup;
-  protected formOrden!:       FormGroup; 
-  protected formSolucion!:    FormGroup;
-  protected mensajesOrden:    any [] = [];
-  protected images:           any [] = [];    
-  protected resolutionImages: File[] = []; 
-  protected listaMonedas:     any [] = [];
-  protected listaStatusOrden: any [] = [];
+  protected datosTabla:        any[] = [];
+  protected formChat!:         FormGroup;
+  protected formOrden!:        FormGroup;
+  protected formSolucion!:     FormGroup;
+  protected formComentario!:   FormGroup;
+  protected formReasignacion!: FormGroup;
+
+  protected mensajesOrden:     any[] = [];
+  protected images:            any[] = [];
+  protected resolutionImages:  File[] = [];
+  protected listaMonedas:      any[] = [];
+  protected listaStatusOrden:  any[] = [];
+  protected listaTecnicos:     any[] = [];
 
   protected listaAreas:             any[] = [];
   protected listaMaquinas:          any[] = [];
@@ -37,20 +42,42 @@ export class ChatOrdenesComponent implements OnInit {
   protected listaprioridadOrden:    any[] = [];
   protected listacatalogogoMaquina: any[] = [];
 
+  protected rolUsuario:           number = 1;
+  protected idUsuarioSesion:      number = 1;
+  protected nombreUsuarioSesion:  string = 'Usuario';
+  protected estatusPendienteModal: number = 3;
+  protected tituloModalComentario: string = '';
+  protected labelModalComentario:  string = '';
+
   protected cargandoMensajes:     boolean = false;
   protected enviandoMensajeState: boolean = false;
 
   constructor(
     private messages: MessagesService,
     private ordenes: OrdenesService,
+    private usuarios: UsuariosService,
     private ch: ChangeDetectorRef,
     private fb: FormBuilder,
     private route: ActivatedRoute,
     private modal: ModalService
   ) {}
 
-  get esOrdenFinalizada(): boolean {
-    return Number(this.datosTabla[0]?.id_status_order) === 3;
+  get esAdminOTecnico(): boolean {
+    return this.rolUsuario === 2 || this.rolUsuario === 3;
+  }
+
+  get esOrdenCerrada(): boolean {
+    const status = Number(this.datosTabla[0]?.id_status_order || 0);
+    return status === 4 || status === 5;
+  }
+
+  get statusDisponiblesSelect(): any[] {
+    const estatusActual = Number(this.datosTabla[0]?.id_status_order || 0);
+    return this.listaStatusOrden.filter((st: any) => {
+      const id = Number(st.id_status_order);
+      if (id === estatusActual) return true;
+      return [3, 4, 5, 6].includes(id);
+    });
   }
 
   async ngOnInit(): Promise<void> {
@@ -59,6 +86,10 @@ export class ChatOrdenesComponent implements OnInit {
       this.crearFormChat();
       this.crearFormOrdenBase();
       this.crearFormSolucionBase();
+      this.crearFormComentario();
+      this.crearFormReasignacion();
+
+      await this.verificarUsuarioSesion();
 
       await Promise.all([
         this.obtenerRecursosRegistroOrden(),
@@ -86,9 +117,20 @@ export class ChatOrdenesComponent implements OnInit {
       }
     } catch (error) {
       console.error('Error en ngOnInit:', error);
-      this.messages.mensajeGenerico('error', 'error');
+      this.messages.mensajeGenerico('Ocurrió un error al cargar el chat de la orden', 'error');
     } finally {
       this.messages.cerrarMensajes();
+    }
+  }
+
+  private async verificarUsuarioSesion(): Promise<void> {
+    try {
+      const respuesta: any = await this.usuarios.obtenerPermisosUsuarioActual().toPromise();
+      this.rolUsuario          = Number(respuesta?.id_rol_users || 1);
+      this.idUsuarioSesion     = Number(respuesta?.id_users || 1);
+      this.nombreUsuarioSesion = respuesta?.nombre_empleado || (this.esAdminOTecnico ? 'Soporte Técnico' : 'Solicitante');
+    } catch (error) {
+      this.rolUsuario = 1;
     }
   }
 
@@ -151,7 +193,7 @@ export class ChatOrdenesComponent implements OnInit {
   private crearFormSolucionBase(): void {
     this.formSolucion = this.fb.group({
       id_order: [null, Validators.required],
-      id_status_order: [3, Validators.required],
+      id_status_order: [5, Validators.required],
       business_mail: [''],
       id_users: [1],
       id_coin: [null, Validators.required],
@@ -159,6 +201,18 @@ export class ChatOrdenesComponent implements OnInit {
       resolution: ['', Validators.required],
       spare_parts: [''],
       materials: ['']
+    });
+  }
+
+  private crearFormComentario(): void {
+    this.formComentario = this.fb.group({
+      comentario: ['', [Validators.required, Validators.minLength(5)]]
+    });
+  }
+
+  private crearFormReasignacion(): void {
+    this.formReasignacion = this.fb.group({
+      motivo: ['', [Validators.required, Validators.minLength(5)]]
     });
   }
 
@@ -182,7 +236,9 @@ export class ChatOrdenesComponent implements OnInit {
     try {
       const respuesta: any = await this.ordenes.obtenerStatusOrdenes().toPromise();
       const datos = respuesta?.ordenes || respuesta?.data || respuesta || [];
-      this.listaStatusOrden = Array.isArray(datos) ? datos.filter((item: any) => Number(item.active) === 1 || item.active === undefined) : [];
+      this.listaStatusOrden = Array.isArray(datos)
+        ? datos.filter((item: any) => Number(item.active) === 1 || item.active === undefined)
+        : [];
       this.ch.detectChanges();
     } catch (error) {
       console.error('Error al obtener cat_status_order:', error);
@@ -213,13 +269,14 @@ export class ChatOrdenesComponent implements OnInit {
 
       if (orden) {
         orden.id_status_order = Number(orden.id_status_order);
+        orden.usuariosAsignados = respuesta?.usuariosAsignados || [];
       }
 
       setTimeout(() => {
         this.datosTabla = orden ? [orden] : [];
         this.images = evidencias;
 
-        if (this.esOrdenFinalizada) {
+        if (this.esOrdenCerrada) {
           this.formChat.disable({ emitEvent: false });
         } else {
           this.formChat.enable({ emitEvent: false });
@@ -252,7 +309,6 @@ export class ChatOrdenesComponent implements OnInit {
           this.listaMaquinas = [];
         }
       }
-
     } catch (error) {
       console.error('Error al obtener detalle:', error);
       this.messages.mensajeGenerico('Ocurrió un error al consultar el detalle de la orden', 'error');
@@ -260,8 +316,8 @@ export class ChatOrdenesComponent implements OnInit {
   }
 
   protected async enviarMensaje(): Promise<void> {
-    if (this.esOrdenFinalizada) {
-      this.messages.mensajeGenerico('La orden está finalizada y no se pueden agregar más mensajes', 'info');
+    if (this.esOrdenCerrada) {
+      this.messages.mensajeGenerico('La orden está cerrada y no se pueden agregar más mensajes', 'info');
       return;
     }
 
@@ -280,17 +336,17 @@ export class ChatOrdenesComponent implements OnInit {
 
       try {
         const ordenActual = this.datosTabla[0] || {};
-        const correoNegocio = ordenActual.busines_mail || ordenActual.correo_electronico || 'usuario_admin@grupointerconsult.com';
+        const correoNegocio = ordenActual.busines_mail || ordenActual.correo_electronico || '';
 
         const payload = {
           id_order: this.pkOrden,
-          id_users: 1,
+          id_users: this.idUsuarioSesion,
           busines_mail: correoNegocio,
-          remitente_nombre: 'Administración', 
+          remitente_nombre: this.nombreUsuarioSesion,
           subject: this.formChat.get('subject')?.value,
           content: this.formChat.get('content')?.value,
           id_status_order: Number(ordenActual.id_status_order) || 1,
-          es_admin: true 
+          es_admin: this.esAdminOTecnico
         };
 
         const respuesta: any = await this.ordenes.enviarMensajeOrden(payload).toPromise();
@@ -311,86 +367,158 @@ export class ChatOrdenesComponent implements OnInit {
 
   protected cambiarEstatusOrden(orden: any, event: Event): void {
     const selectElement = event.target as HTMLSelectElement;
+    const estatusOriginal = Number(orden.id_status_order);
     let nuevoEstatus = Number(selectElement.value);
 
     if (isNaN(nuevoEstatus) || !nuevoEstatus) {
-      const selectedOption = this.listaStatusOrden[selectElement.selectedIndex];
+      const selectedOption = this.statusDisponiblesSelect[selectElement.selectedIndex];
       if (selectedOption) {
         nuevoEstatus = Number(selectedOption.id_status_order);
       }
     }
 
-    const estatusOriginal = Number(orden.id_status_order);
+    // Revertimos visualmente el select hasta que se confirme en el modal correspondiente
+    selectElement.value = String(estatusOriginal);
 
-    if (this.esOrdenFinalizada) {
-      this.messages.mensajeGenerico('La orden está finalizada y no se puede modificar el estatus', 'info');
-      selectElement.value = String(estatusOriginal);
+    if (!this.esAdminOTecnico) {
+      this.messages.mensajeGenerico('No tienes permisos para cambiar el estatus de la orden.', 'error', 'Acceso denegado');
       return;
     }
 
-    if (isNaN(nuevoEstatus)) {
-      console.warn('Estatus inválido seleccionado.');
+    if (this.esOrdenCerrada) {
+      this.messages.mensajeGenerico('La orden ya está cerrada y no se puede modificar el estatus.', 'info');
       return;
     }
 
-    if (nuevoEstatus === 2) {
-      orden.id_status_order = nuevoEstatus;
-      this.actualizarEstatusYEnviarCorreo(orden, nuevoEstatus);
-    } else if (nuevoEstatus === 3) {
-      orden.id_status_order = estatusOriginal;
-      selectElement.value = String(estatusOriginal);
+    if (isNaN(nuevoEstatus) || nuevoEstatus === estatusOriginal) return;
+
+    if (nuevoEstatus === 3) {
+      this.abrirModalComentarioEstatus(
+        3,
+        'Pasar Orden a En Proceso',
+        'Escribe el comentario técnico de seguimiento *'
+      );
+    } else if (nuevoEstatus === 4) {
+      this.abrirModalComentarioEstatus(
+        4,
+        'Cancelar Orden de Mantenimiento',
+        'Escribe el motivo por el cual se cancela la orden *'
+      );
+    } else if (nuevoEstatus === 5) {
       this.abrirModalSolucion(orden);
-    } else {
-      orden.id_status_order = nuevoEstatus;
-      const idOrdenBD = Number(orden.id_order || orden.pk_orden || this.pkOrden);
-      this.actualizarEstatusBD(idOrdenBD, nuevoEstatus);
+    } else if (nuevoEstatus === 6) {
+      this.abrirModalReasignacion();
     }
   }
 
-  protected actualizarEstatusBD(idOrder: any, idStatus: any): void {
-    const parsedOrder = Number(idOrder);
-    const parsedStatus = Number(idStatus);
+  protected abrirModalComentarioEstatus(idStatus: number, titulo: string, label: string): void {
+    this.estatusPendienteModal = idStatus;
+    this.tituloModalComentario = titulo;
+    this.labelModalComentario  = label;
+    this.formComentario.reset({ comentario: '' });
+    this.ch.detectChanges();
 
-    if (isNaN(parsedOrder) || isNaN(parsedStatus)) {
-      this.messages.mensajeGenerico('El estatus seleccionado no es válido', 'error');
+    this.mostrarBootstrapModal('modalComentarioEstatus');
+  }
+
+  protected confirmarCambioEstatusConComentario(): void {
+    if (this.formComentario.invalid) {
+      this.messages.mensajeGenerico('Debes escribir un comentario o motivo válido.', 'info', 'Campo requerido');
       return;
     }
 
+    const ordenActual = this.datosTabla[0] || {};
+    const idOrdenBD   = Number(ordenActual.id_order || this.pkOrden);
+
     const payload = {
-      id_order: parsedOrder,
-      id_status_order: parsedStatus
+      id_order: idOrdenBD,
+      id_status_order: this.estatusPendienteModal,
+      id_users: this.idUsuarioSesion,
+      comentario: this.formComentario.value.comentario.trim()
     };
 
     this.messages.mensajeEsperar();
 
     this.ordenes.cambiarStatusYSolucionarOrden(payload).subscribe({
-      next: (res: any) => {
-        this.messages.mensajeGenerico('Estatus actualizado correctamente', 'success');
+      next: () => {
+        this.cerrarBootstrapModal('modalComentarioEstatus');
+        this.messages.mensajeGenerico(
+          this.estatusPendienteModal === 4
+            ? 'La orden fue cancelada, registrada en el chat y notificada al solicitante.'
+            : 'Estatus actualizado a En proceso, registrado en el chat y notificado por correo.',
+          'success'
+        );
         this.obtenerDetalleOrden(this.pkOrden);
+        this.obtenerMensajesOrden(this.pkOrden);
       },
       error: (err) => {
-        console.error('ERROR CAMBIANDO ESTATUS:', err);
-        this.messages.mensajeGenerico('Error al actualizar el estatus', 'error');
+        console.error(err);
+        this.messages.mensajeGenerico('Ocurrió un error al actualizar el estatus.', 'error');
       }
     });
   }
 
-  protected actualizarEstatusYEnviarCorreo(orden: any, nuevoEstatus: number): void {
-    this.messages.mensajeEsperar();
-    const idOrdenBD = Number(orden.id_order || orden.pk_orden || this.pkOrden);
+  protected abrirModalReasignacion(): void {
+    this.formReasignacion.reset({ motivo: '' });
+    this.listaTecnicos = [];
+
+    this.ordenes.obtenerUsuariosAsignacion(Number(this.pkOrden)).subscribe({
+      next: (res: any) => {
+        this.listaTecnicos = res?.usuarios || [];
+        this.ch.detectChanges();
+        this.mostrarBootstrapModal('modalReasignarOrden');
+      },
+      error: () => {
+        this.messages.mensajeGenerico('No se pudieron cargar los técnicos disponibles.', 'error');
+      }
+    });
+  }
+
+  protected toggleTecnicoReasignacion(tecnico: any): void {
+    tecnico.checked = !tecnico.checked;
+  }
+
+  protected confirmarReasignacionOrden(): void {
+    const seleccionados = this.listaTecnicos
+      .filter((t: any) => t.checked)
+      .map((t: any) => Number(t.value));
+
+    if (seleccionados.length === 0) {
+      this.messages.mensajeGenerico('Selecciona al menos un técnico asignado.', 'info', 'Técnicos requeridos');
+      return;
+    }
+
+    if (this.formReasignacion.invalid) {
+      this.messages.mensajeGenerico('Escribe el motivo de la reasignación.', 'info', 'Motivo requerido');
+      return;
+    }
+
+    const ordenActual = this.datosTabla[0] || {};
+    const idOrdenBD   = Number(ordenActual.id_order || this.pkOrden);
+
     const payload = {
       id_order: idOrdenBD,
-      id_status_order: Number(nuevoEstatus)
+      id_status_order: 6,
+      id_users: this.idUsuarioSesion,
+      idUsuario: seleccionados,
+      motivo: this.formReasignacion.value.motivo.trim()
     };
 
+    this.messages.mensajeEsperar();
+
     this.ordenes.cambiarStatusYSolucionarOrden(payload).subscribe({
-      next: (res: any) => {
-        this.messages.mensajeGenerico('Estatus actualizado y notificación enviada', 'success');
+      next: () => {
+        this.cerrarBootstrapModal('modalReasignarOrden');
+        this.messages.mensajeGenerico(
+          'Orden reasignada correctamente, registrada en el chat y notificada al solicitante.',
+          'success'
+        );
         this.obtenerDetalleOrden(this.pkOrden);
+        this.obtenerMensajesOrden(this.pkOrden);
       },
       error: (err) => {
         console.error(err);
-        this.messages.mensajeGenerico('Error al actualizar el estatus', 'error');
+        this.messages.mensajeGenerico('Ocurrió un error al reasignar la orden.', 'error');
       }
     });
   }
@@ -399,13 +527,13 @@ export class ChatOrdenesComponent implements OnInit {
     const idOrdenBD = Number(orden.id_order || orden.pk_orden || this.pkOrden);
     const correoNegocio = orden.busines_mail || orden.correo_electronico || '';
 
-    this.resolutionImages = []; 
+    this.resolutionImages = [];
 
     this.formSolucion.reset({
       id_order: idOrdenBD,
-      id_status_order: 3,
+      id_status_order: 5,
       business_mail: correoNegocio,
-      id_users: 1,
+      id_users: this.idUsuarioSesion,
       id_coin: null,
       order_cost: null,
       resolution: '',
@@ -424,17 +552,7 @@ export class ChatOrdenesComponent implements OnInit {
     });
 
     setTimeout(() => {
-      const modalElement = document.getElementById('modalSolucionOrden');
-      if (modalElement) {
-        const bootstrapObj = (window as any).bootstrap || bootstrap;
-        if (bootstrapObj && bootstrapObj.Modal) {
-          let modalInstance = bootstrapObj.Modal.getInstance(modalElement);
-          if (!modalInstance) {
-            modalInstance = new bootstrapObj.Modal(modalElement, { backdrop: 'static' });
-          }
-          modalInstance.show();
-        }
-      }
+      this.mostrarBootstrapModal('modalSolucionOrden');
     }, 50);
   }
 
@@ -451,30 +569,25 @@ export class ChatOrdenesComponent implements OnInit {
       return;
     }
 
-    // Modal de confirmación preguntando si desea el PDF adjunto (justo al darle Guardar)
     this.messages.mensajeConfirmacionCustom(
-      '¿Deseas que el PDF de la orden se envíe adjunto a la notificación de estatus finalizado?', 
-      'question', 
+      '¿Deseas que el PDF de la orden se envíe adjunto a la notificación de estatus finalizado?',
+      'question',
       'Sí, enviar con PDF'
     ).then((confirm: any) => {
-      
-      // Dependiendo de si acepta o rechaza/cancela, enviamos true o false en el payload
       const enviarPdf = confirm.isConfirmed ? 'true' : 'false';
 
       this.messages.mensajeEsperar();
 
       const formData = new FormData();
       formData.append('id_order', String(this.formSolucion.value.id_order));
-      formData.append('id_status_order', String(this.formSolucion.value.id_status_order));
+      formData.append('id_status_order', '5');
       formData.append('id_coin', String(this.formSolucion.value.id_coin));
       formData.append('order_cost', String(this.formSolucion.value.order_cost));
       formData.append('resolution', this.formSolucion.value.resolution || '');
       formData.append('spare_parts', this.formSolucion.value.spare_parts || '');
       formData.append('materials', this.formSolucion.value.materials || '');
       formData.append('business_mail', this.formSolucion.value.business_mail || '');
-      formData.append('id_users', String(this.formSolucion.value.id_users || 1));
-      
-      // Agregamos la bandera al formulario
+      formData.append('id_users', String(this.formSolucion.value.id_users || this.idUsuarioSesion));
       formData.append('enviar_pdf', enviarPdf);
 
       if (this.resolutionImages && this.resolutionImages.length > 0) {
@@ -484,19 +597,8 @@ export class ChatOrdenesComponent implements OnInit {
       }
 
       this.ordenes.cambiarStatusYSolucionarOrden(formData).subscribe({
-        next: (res: any) => {
-          // Ocultar modal del formulario
-          const modalElement = document.getElementById('modalSolucionOrden');
-          if (modalElement) {
-            const bootstrapObj = (window as any).bootstrap || bootstrap;
-            if (bootstrapObj && bootstrapObj.Modal) {
-              const modalInstance = bootstrapObj.Modal.getInstance(modalElement);
-              if (modalInstance) {
-                modalInstance.hide();
-              }
-            }
-          }
-
+        next: () => {
+          this.cerrarBootstrapModal('modalSolucionOrden');
           this.messages.mensajeGenerico('Orden finalizada con éxito', 'success');
           this.obtenerDetalleOrden(this.pkOrden);
           this.obtenerMensajesOrden(this.pkOrden);
@@ -507,5 +609,30 @@ export class ChatOrdenesComponent implements OnInit {
         }
       });
     });
+  }
+
+  private mostrarBootstrapModal(idModal: string): void {
+    const modalElement = document.getElementById(idModal);
+    if (!modalElement) return;
+    const bootstrapObj = (window as any).bootstrap || bootstrap;
+    if (bootstrapObj && bootstrapObj.Modal) {
+      let modalInstance = bootstrapObj.Modal.getInstance(modalElement);
+      if (!modalInstance) {
+        modalInstance = new bootstrapObj.Modal(modalElement, { backdrop: 'static' });
+      }
+      modalInstance.show();
+    }
+  }
+
+  private cerrarBootstrapModal(idModal: string): void {
+    const modalElement = document.getElementById(idModal);
+    if (!modalElement) return;
+    const bootstrapObj = (window as any).bootstrap || bootstrap;
+    if (bootstrapObj && bootstrapObj.Modal) {
+      const modalInstance = bootstrapObj.Modal.getInstance(modalElement);
+      if (modalInstance) {
+        modalInstance.hide();
+      }
+    }
   }
 }
