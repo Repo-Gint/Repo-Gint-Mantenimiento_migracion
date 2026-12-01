@@ -111,6 +111,11 @@ class OrdenesService
             }
         }
 
+        $tipoOrden = collect($tipoOrden)->map(function ($tipo) {
+            $tipo->id_area_default = $this->obtenerAreaPorTipoOrden((int)$tipo->id_type_orders);
+            return $tipo;
+        })->values();
+
         return response()->json([
             'mensaje'  => 'Se obtuvo los recursos correctamente',
             'recursos' => [
@@ -143,24 +148,53 @@ class OrdenesService
         }
 
         return match ($idDepartamento) {
-            10      => [3, 1],       // Manufactura CNC (Mantenimiento General por defecto + CNC)
+            10      => [3, 1],       // Manufactura CNC
             12      => [3, 2],       // Producción Plástico
             3       => [3, 5],       // Almacén
             15, 23  => [3, 2, 5],    // Servicio Técnico
             9       => [3, 6],       // Servicios Generales
-            default => [3],          // Resto de departamentos (ej. Capital Humano) -> Solo Mantenimiento General
+            default => [3],          // Resto de departamentos -> Solo Mantenimiento General
+        };
+    }
+
+    private function obtenerAreaPorTipoOrden(int $idTipoOrden): ?int
+    {
+        return match ($idTipoOrden) {
+            1       => 1, // Maquinaria CNC -> NAVE-1
+            2       => 2, // Maquinaria PPL -> NAVE-2
+            5       => 3, // Maquinaria ALM -> NAVE-3
+            6       => 4, // Maquinaria SRV -> SERVICIOS
+            default => null,
+        };
+    }
+
+    private function obtenerAreaPorDepartamento(int $idDepartamento): ?int
+    {
+        return match ($idDepartamento) {
+            10      => 1, // Manufactura CNC -> NAVE-1
+            12      => 2, // Producción Plástico -> NAVE-2
+            3       => 3, // Almacén -> NAVE-3
+            9       => 4, // Servicios Generales -> SERVICIOS
+            default => null,
         };
     }
 
     private function normalizarCamposSegunTipoOrden(array $orden, ?int $idRolUsuario = null): array
     {
-        if ((int)($orden['id_type_orders'] ?? 0) === 3) {
+        $idTipoOrden = (int)($orden['id_type_orders'] ?? 0);
+
+        if ($idTipoOrden === 3) {
             $orden['id_area']         = null;
             $orden['id_cat_machines'] = null;
             $orden['id_machines']     = null;
+        } else {
+            $areaPorTipo = $this->obtenerAreaPorTipoOrden($idTipoOrden);
+            if ($areaPorTipo !== null) {
+                $orden['id_area'] = $areaPorTipo;
+            }
         }
 
-        $esPreventivoPorTipoOrden     = (int)($orden['id_type_orders'] ?? 0) === 7;
+        $esPreventivoPorTipoOrden     = $idTipoOrden === 7;
         $esPreventivoPorMantenimiento = false;
 
         if (!empty($orden['id_type_maintenances'])) {
@@ -256,9 +290,15 @@ class OrdenesService
                 return in_array((int)$tipoOrden->id_type_orders, $tiposOrdenPermitidos, true);
             })->values();
 
+        $tiposOrden = collect($tiposOrden)->map(function ($tipo) {
+            $tipo->id_area_default = $this->obtenerAreaPorTipoOrden((int)$tipo->id_type_orders);
+            return $tipo;
+        })->values();
+
         return response()->json([
-            'tipos_orden' => $tiposOrden,
-            'mensaje'     => 'Se obtuvieron los tipos de orden del departamento correctamente'
+            'tipos_orden'     => $tiposOrden,
+            'id_area_default' => $this->obtenerAreaPorDepartamento($idDepartamento),
+            'mensaje'         => 'Se obtuvieron los tipos de orden del departamento correctamente'
         ]);
     }
 
@@ -924,32 +964,6 @@ class OrdenesService
 
     public function obtenerCategoriasMaquinaPorArea(int $pkArea, mixed $idUser = null)
     {
-        if (!$idUser && request()->header('Authorization')) {
-            $header = request()->header('Authorization');
-            if (str_starts_with($header, 'Bearer ')) {
-                $token   = str_replace('Bearer ', '', $header);
-                $session = $this->ordenesRepository->obtenerSesionPorToken($token);
-                if ($session) {
-                    $idUser = $session->id_users;
-                }
-            }
-        }
-
-        $idRolUsuario = 1;
-        if ($idUser) {
-            $userRecord   = $this->ordenesRepository->obtenerUsuarioPorId((int)$idUser);
-            $idRolUsuario = $userRecord ? (int)$userRecord->id_rol_users : 1;
-        }
-
-        if (!in_array($idRolUsuario, [2, 3], true)) {
-            $categorias = $this->maquinasCatalogoRepository->obtenerListaCatalogoMaquina();
-
-            return response()->json([
-                'categorias' => $categorias,
-                'mensaje'    => 'Se obtuvieron las categorías de máquina correctamente'
-            ]);
-        }
-
         $idsCategorias = $this->obtenerIdsCategoriasPorArea($pkArea);
         $categorias    = $this->ordenesRepository->obtenerCategoriasMaquinaPorIds($idsCategorias);
 

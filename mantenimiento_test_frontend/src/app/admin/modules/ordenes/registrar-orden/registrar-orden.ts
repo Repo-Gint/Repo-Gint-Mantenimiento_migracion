@@ -23,6 +23,7 @@ export class RegistrarOrden implements OnInit {
   protected esAdminOTecnico:      boolean = false;
   protected puedeEditar:          boolean = false;
   protected tipoOrdenBloqueado:   boolean = false;
+  protected areaBloqueada:        boolean = false;
   protected idStatusOrder:        number | null = null;
   protected usuarioSesion:        any = null;
 
@@ -66,6 +67,7 @@ export class RegistrarOrden implements OnInit {
       this.aplicarDatosUsuarioSesion();
 
       this.formOrden.get('id_type_orders')?.valueChanges.subscribe(() => {
+        this.aplicarAreaSegunTipoOrden(true);
         this.actualizarValidadoresPorTipoOrden();
         this.ch.detectChanges();
       });
@@ -78,11 +80,7 @@ export class RegistrarOrden implements OnInit {
       });
 
       this.formOrden.get('id_area')?.valueChanges.subscribe(() => {
-        if (this.esAdminOTecnico) {
-          this.cargarCategoriasPorArea(true);
-        } else {
-          this.cargarMaquinasFiltradas();
-        }
+        this.cargarCategoriasPorArea(true);
       });
 
       this.formOrden.get('id_cat_machines')?.valueChanges.subscribe(() => {
@@ -142,10 +140,29 @@ export class RegistrarOrden implements OnInit {
     return this.esAdminOTecnico && this.esMantenimientoPreventivo;
   }
 
+  private aplicarAreaSegunTipoOrden(limpiarDependientes: boolean = true): void {
+    const idTipoOrden = Number(this.formOrden.get('id_type_orders')?.value || 0);
+    const tipoObj = this.listatipoOrden.find(t => Number(t.id_type_orders) === idTipoOrden);
+    const idAreaDefault = tipoObj?.id_area_default ? Number(tipoObj.id_area_default) : null;
+
+    if (idAreaDefault) {
+      const areaActual = Number(this.formOrden.get('id_area')?.value || 0);
+      this.areaBloqueada = true;
+
+      if (areaActual !== idAreaDefault) {
+        this.formOrden.get('id_area')?.setValue(idAreaDefault, { emitEvent: false });
+        this.cargarCategoriasPorArea(limpiarDependientes, idAreaDefault);
+      }
+    } else {
+      this.areaBloqueada = false;
+    }
+  }
+
   private actualizarValidadoresPorTipoOrden(): void {
     const camposMaquinaria = ['id_area', 'id_cat_machines', 'id_machines'];
 
     if (this.esMantenimientoGeneral) {
+      this.areaBloqueada = false;
       camposMaquinaria.forEach(campo => {
         const control = this.formOrden.get(campo);
         control?.clearValidators();
@@ -173,6 +190,10 @@ export class RegistrarOrden implements OnInit {
     }
 
     if (nombreMenu === 'tipoOrden' && this.tipoOrdenBloqueado) {
+      return;
+    }
+
+    if (nombreMenu === 'area' && this.areaBloqueada) {
       return;
     }
 
@@ -425,6 +446,10 @@ export class RegistrarOrden implements OnInit {
         }
       }
 
+      if (!conservarSeleccion) {
+        this.aplicarAreaSegunTipoOrden(true);
+      }
+
       this.actualizarValidadoresPorTipoOrden();
       this.ch.detectChanges();
     } catch (error) {
@@ -455,7 +480,7 @@ export class RegistrarOrden implements OnInit {
       const idArea       = orden.id_area || orden.id_areas;
       const idCatMaquina = orden.id_cat_machines || orden.id_cat_machine || orden.id_catalogo_maquina;
 
-      if (idArea && this.esAdminOTecnico) {
+      if (idArea) {
         await this.cargarCategoriasPorArea(false, Number(idArea));
       }
 
@@ -512,6 +537,7 @@ export class RegistrarOrden implements OnInit {
         conclusion:           orden.conclusion
       }, { emitEvent: false });
 
+      this.aplicarAreaSegunTipoOrden(false);
       this.actualizarValidadoresPorTipoOrden();
 
       if (this.esOrdenFinalizadaOCancelada || !this.puedeEditar) {
@@ -566,11 +592,12 @@ export class RegistrarOrden implements OnInit {
     this.listatipoOrden           = Array.isArray(recursos?.listatipoorden) ? recursos.listatipoorden : [];
     this.listaprioridadOrden      = Array.isArray(recursos?.listaprioridadorden) ? recursos.listaprioridadorden : [];
     this.listacatalogoMaquinaBase = Array.isArray(recursos?.listacatalogomaquina) ? recursos.listacatalogomaquina : [];
-    this.listacatalogoMaquina     = this.esAdminOTecnico ? [] : [...this.listacatalogoMaquinaBase];
+    this.listacatalogoMaquina     = [];
 
     if (this.pkOrden === null && this.listatipoOrden.length === 1) {
       this.formOrden.get('id_type_orders')?.setValue(this.listatipoOrden[0].id_type_orders, { emitEvent: false });
       this.tipoOrdenBloqueado = true;
+      this.aplicarAreaSegunTipoOrden(true);
     } else {
       this.tipoOrdenBloqueado = false;
     }

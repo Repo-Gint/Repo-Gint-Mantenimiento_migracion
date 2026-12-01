@@ -13,7 +13,7 @@
 
     <nav class="mt-2"> 
       <ol class="breadcrumb m-0"> 
-        <li class="breadcrumb-item">Órdenes</li> 
+        <li class="breadcrumb-item">ordenes</li> 
         <li class="breadcrumb-item active"> {{ pkOrden == null ? 'Registrar' : 'Actualizar'}} orden </li> 
       </ol> 
     </nav> 
@@ -56,7 +56,10 @@
         <!-- SELECTOR 3D: Área (Oculto cuando es Mantenimiento General) -->
         <div class="col-md-6 col-lg-4" *ngIf="!esMantenimientoGeneral"> 
           <div class="custom-dropdown-container position-relative">
-            <div class="form-floating-custom" (click)="toggleDropdown('area')">
+            <div class="form-floating-custom"
+                 [class.bg-light]="areaBloqueada"
+                 [style.cursor]="areaBloqueada ? 'not-allowed' : 'pointer'"
+                 (click)="toggleDropdown('area')">
               <i class="bi bi-geo-alt-fill input-icon"></i>
               <div class="custom-select-trigger">
                 {{ obtenerNombreSeleccionado('id_area', listaAreas, 'id_area', 'area') }}
@@ -64,7 +67,7 @@
               <label>Área</label>
             </div>
 
-            <div class="custom-dropdown-menu" *ngIf="dropdownAbierto === 'area'">
+            <div class="custom-dropdown-menu" *ngIf="!areaBloqueada && dropdownAbierto === 'area'">
               <label class="flipBox" *ngFor="let item of listaAreas">
                 <input type="checkbox" [checked]="formOrden.get('id_area')?.value === item.id_area"
                        (change)="seleccionarOpcion('id_area', item.id_area)" />
@@ -260,8 +263,7 @@
 
             <div class="custom-dropdown-menu" *ngIf="dropdownAbierto === 'prioridad'">
               <label class="flipBox" *ngFor="let item of listaprioridadOrden">
-                <input type="checkbox" [checked]="formOrden.get('id_priority')?.value === item.id_priority"
-                       (change)="seleccionarOpcion('id_priority', item.id_priority)" />
+                <input type="checkbox" [checked]="formOrden.get('id_priority')?.value === item.id_priority" (change)="seleccionarOpcion('id_priority', item.id_priority)" />
                 <span class="flipBox_boxOuter">
                   <span class="flipBox_box">
                     <div></div><div></div><div></div><div></div><div></div><div></div>
@@ -368,8 +370,7 @@
                     <i class="bi bi-search text-primary"></i>
                   </button>
 
-                  <button type="button" class="btn btn-sm btn-light border rounded-circle p-1" 
-                          (click)="$event.stopImmediatePropagation();$event.preventDefault(); eliminarEvidenciaOrden(i, img.id_eviden_order)" 
+                  <button type="button" class="btn btn-sm btn-light border rounded-circle p-1" (click)="$event.stopImmediatePropagation();$event.preventDefault(); eliminarEvidenciaOrden(i, img.id_eviden_order)" 
                           title="Eliminar evidencia">
                     <i class="bi bi-x-lg text-danger"></i>
                   </button>

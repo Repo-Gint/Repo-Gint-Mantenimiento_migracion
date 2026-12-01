@@ -571,5 +571,5 @@ class OrdenesRepository
             ->select('id_cat_machines', 'cat_machines')
             ->orderBy('id_cat_machines', 'asc')
             ->get();
-    } 
+    }
 }
