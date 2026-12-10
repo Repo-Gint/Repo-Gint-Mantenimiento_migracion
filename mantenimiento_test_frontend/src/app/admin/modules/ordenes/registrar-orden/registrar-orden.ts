@@ -579,9 +579,7 @@ export class RegistrarOrden implements OnInit {
     const respuesta: any = await this.ordenes.obtenerRecursosRegistroOrden().toPromise();
     const recursos = respuesta?.recursos || respuesta;
 
-    this.listaAreas               = Array.isArray(recursos?.listaareas)
-      ? recursos.listaareas.filter((a: any) => Number(a.id_area) !== 0)
-      : [];
+    this.listaAreas               = Array.isArray(recursos?.listaareas) ? recursos.listaareas.filter((a: any) => Number(a.id_area) !== 0) : [];
     this.listaMaquinas            = [];
     this.listaDepartamentos       = Array.isArray(recursos?.listadepartamentos) ? recursos.listadepartamentos : [];
     this.listaEmpleados           = [];
@@ -775,11 +773,8 @@ export class RegistrarOrden implements OnInit {
 
       const formData = new FormData();
       Object.keys(this.formOrden.value).forEach(key => {
-        const valor = this.formOrden.value[key];
-        if (valor !== null && valor !== undefined && valor !== '') {
-          formData.append(key, valor);
-        }
-      });
+						formData.append(key, this.formOrden.value[key]);
+					});
 
       formData.append('pkOrden', String(this.pkOrden));
 
@@ -791,7 +786,7 @@ export class RegistrarOrden implements OnInit {
 
       this.ordenes.actualizarOrden(formData).subscribe({
         next: (respuesta: any) => {
-          const id = respuesta?.pkOrden || respuesta?.id_order || this.pkOrden;
+          const id = respuesta?.pkOrden || this.pkOrden;
           if (!id) {
             this.messages.mensajeGenerico('No se pudo obtener el ID del orden.', 'error');
             return;
@@ -802,9 +797,7 @@ export class RegistrarOrden implements OnInit {
           });
         },
         error: (error) => {
-          const mensajeTexto = error?.error?.mensaje || 'Ocurrió un error al actualizar el orden.';
-          const tituloTexto = error?.error?.title || 'Acceso denegado';
-          this.messages.mensajeGenerico(mensajeTexto, 'error', tituloTexto);
+          this.messages.mensajeGenerico('error', 'error');
         }
       });
     });

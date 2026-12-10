@@ -7,7 +7,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
     @include('emails.styles')
 </head>
-<body style="margin: 0; padding: 0; background-color: #f1f5f9; -webkit-font-smoothing: antialiased; color: #1e293b;">
+<body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; color: #1e293b;">
     <table width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#f1f5f9" class="email-wrapper" style="width: 100%; background-color: #f1f5f9; padding: 36px 12px;">
         <tr>
             <td align="center">
@@ -107,6 +107,41 @@
                             </table>
                         </td>
                     </tr>
+
+                    <!-- EVALUACIÓN DE SOLUCIÓN (SOLO EN RECORDATORIOS PENDIENTES) -->
+                    @if(!empty($detalles['url_aceptar']) && !empty($detalles['url_rechazar']))
+                    <tr>
+                        <td style="padding: 0 32px 20px 32px;">
+                            <table border="0" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="width: 100%; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 24px 20px; text-align: center;">
+                                <tr>
+                                    <td align="center">
+                                        <p style="margin: 0 0 6px 0; font-size: 17px; font-weight: 800; color: #0f172a;">
+                                            &iquest;Est&aacute; conforme con la soluci&oacute;n brindada?
+                                        </p>
+                                        <p style="margin: 0 0 18px 0; font-size: 13px; color: #64748b;">
+                                            Al validar la soluci&oacute;n, el activo se liberar&aacute; formalmente en el sistema de planta.
+                                        </p>
+                                        <table border="0" cellpadding="0" cellspacing="0" align="center">
+                                            <tr>
+                                                <td align="center" bgcolor="#16a34a" style="background-color: #16a34a; border-radius: 8px;">
+                                                    <a href="{{ $detalles['url_aceptar'] }}" target="_blank" style="display: inline-block; padding: 11px 20px; font-size: 13.5px; font-weight: 700; color: #ffffff; text-decoration: none; border-radius: 8px;">
+                                                        &#10003; Aceptar Soluci&oacute;n
+                                                    </a>
+                                                </td>
+                                                <td width="12"></td>
+                                                <td align="center" bgcolor="#ffffff" style="background-color: #ffffff; border: 1px solid #dc2626; border-radius: 8px;">
+                                                    <a href="{{ $detalles['url_rechazar'] }}" target="_blank" style="display: inline-block; padding: 10px 18px; font-size: 13.5px; font-weight: 700; color: #dc2626; text-decoration: none; border-radius: 8px;">
+                                                        &#10005; Rechazar / Reportar
+                                                    </a>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    @endif
 
                     <!-- BOTÓN DE ACCIÓN -->
                     <tr>
