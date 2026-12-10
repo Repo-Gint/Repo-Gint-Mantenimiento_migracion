@@ -26,6 +26,22 @@ class OrdenesRepository
             ->first();
     }
 
+    public function obtenerCorreoUsuarioPorId(int $idUser): ?string
+    {
+        $usuario = DB::table('tbl_users')
+            ->leftJoin('tbl_employee', 'tbl_employee.id_employee', '=', 'tbl_users.id_employee')
+            ->select('tbl_users.busines_mail as user_mail', 'tbl_employee.busines_mail as emp_mail')
+            ->where('tbl_users.id_users', $idUser)
+            ->first();
+
+        if (!$usuario) {
+            return null;
+        }
+
+        $correo = trim((string)($usuario->user_mail ?: $usuario->emp_mail ?: ''));
+        return filter_var($correo, FILTER_VALIDATE_EMAIL) ? $correo : null;
+    }
+
     public function verificarPermisoPorUsuarioYSlug(int $idUser, string $slug): bool
     {
         return DB::table('tbl_user_permissions')
@@ -49,6 +65,13 @@ class OrdenesRepository
             ->first();
     }
 
+    public function obtenerTipoMantenimientoPorId(int $idTipoMantenimiento)
+    {
+        return DB::table('cat_type_maintenances')
+            ->where('id_type_maintenances', $idTipoMantenimiento)
+            ->first();
+    }
+
     public function registrarOrdenes(array $ordenes)
     {
         $registro = new TblOrders();
@@ -68,7 +91,6 @@ class OrdenesRepository
         $registro->id_priority          = $ordenes['id_priority'];
         $registro->order_folio          = $ordenes['order_folio'];
         $registro->problem_description  = $ordenes['problem_description'];
-        $registro->conclusion           = $ordenes['conclusion'] ?? null;
         $registro->application          = Carbon::now();
         $registro->start_date           = null;
         $registro->reassignment_date    = null;
@@ -121,7 +143,6 @@ class OrdenesRepository
             'cat_priority.priority',
             'tbl_orders.order_folio',
             'tbl_orders.problem_description',
-            'tbl_orders.conclusion',
             'tbl_orders.application',
             'tbl_orders.start_date',
             'tbl_orders.created_at',
@@ -176,7 +197,6 @@ class OrdenesRepository
             'tbl_orders.delivery_date',
             'tbl_orders.order_folio as folio_orden',
             'tbl_orders.problem_description',
-            'tbl_orders.conclusion',
             'tbl_orders.application',
             'tbl_orders.start_date',
             'tbl_orders.end_date',
@@ -254,6 +274,7 @@ class OrdenesRepository
                 'tbl_employee.Maternal'
             )
             ->where('tbl_users.active', 1)
+            ->whereIn('tbl_users.id_rol_users', [2, 3])
             ->get();
     }
 
@@ -266,10 +287,8 @@ class OrdenesRepository
             ->get();
     }
 
-    public function obtenerEvidenciaOrden(int $pkOrden)
+    public function obtenerEvidenciaOrden(int $pkOrden, string $baseUrl = '')
     {
-        $baseUrl = config('app.url', 'http://localhost:8000');
-
         return DB::table('tbl_orders_evidence')
             ->select(
                 'id_eviden_order',
@@ -281,10 +300,8 @@ class OrdenesRepository
             ->get();
     }
 
-    public function obtenerResolucionOrden(int $pkOrden)
+    public function obtenerResolucionOrden(int $pkOrden, string $baseUrl = '')
     {
-        $baseUrl = config('app.url', 'http://localhost:8000');
-
         return DB::table('tbl_orders_resolution')
             ->select(
                 'id_resolution_order',
@@ -317,8 +334,7 @@ class OrdenesRepository
             'id_type_orders'       => $orden['id_type_orders'],
             'id_priority'          => $orden['id_priority'],
             'order_folio'          => $orden['order_folio'],
-            'problem_description'  => $orden['problem_description'],
-            'conclusion'           => $orden['conclusion'] ?? null
+            'problem_description'  => $orden['problem_description']
         ];
 
         if (Schema::hasColumn('tbl_orders', 'id_users')) {
@@ -364,6 +380,8 @@ class OrdenesRepository
             $orden->end_date = Carbon::now();
         } elseif ($status === 6) {
             $orden->reassignment_date = Carbon::now();
+        } elseif ($status === 7) {
+            $orden->end_date = null;
         }
 
         return $orden->save();
@@ -371,18 +389,24 @@ class OrdenesRepository
 
     public function obtenerCorreoYFolioOrden(int $id_order)
     {
+        $columnas = [
+            'tbl_orders.id_order',
+            'tbl_orders.id_type_orders',
+            'tbl_orders.id_type_maintenances',
+            'tbl_orders.delivery_date',
+            DB::raw("CONCAT('ORD-', tbl_orders.id_order) as folio"),
+            'tbl_employee.busines_mail as user_business_mail',
+            'tbl_employee.Name as employee_name',
+            'cat_type_maintenances.type_maintenances',
+            DB::raw("CASE WHEN tbl_orders.id_type_orders = 3 OR tbl_orders.id_machines IS NULL THEN 'Mantenimiento General' ELSE tbl_machines.machines END as machines")
+        ];
+
+        if (Schema::hasColumn('tbl_orders', 'id_users')) {
+            $columnas[] = 'tbl_orders.id_users';
+        }
+
         return DB::table('tbl_orders')
-            ->select(
-                'tbl_orders.id_order',
-                'tbl_orders.id_type_orders',
-                'tbl_orders.id_type_maintenances',
-                'tbl_orders.delivery_date',
-                DB::raw("CONCAT('ORD-', tbl_orders.id_order) as folio"),
-                'tbl_employee.busines_mail as user_business_mail',
-                'tbl_employee.Name as employee_name',
-                'cat_type_maintenances.type_maintenances',
-                DB::raw("CASE WHEN tbl_orders.id_type_orders = 3 OR tbl_orders.id_machines IS NULL THEN 'Mantenimiento General' ELSE tbl_machines.machines END as machines")
-            )
+            ->select($columnas)
             ->join('tbl_employee', 'tbl_employee.id_employee', '=', 'tbl_orders.id_employee')
             ->join('cat_type_maintenances', 'cat_type_maintenances.id_type_maintenances', '=', 'tbl_orders.id_type_maintenances')
             ->leftJoin('tbl_machines', 'tbl_machines.id_machines', '=', 'tbl_orders.id_machines')
@@ -474,13 +498,12 @@ class OrdenesRepository
         return $orden->delete();
     }
 
-    public function obtenerDatosPdfOrden(int $pkOrden)
+    public function obtenerDatosPdfOrden(int $pkOrden, string $baseUrl = '')
     {
         $orden = TblOrders::select(
                 'tbl_orders.id_order',
                 DB::raw("CONCAT('ORD-', tbl_orders.id_order) as folio"),
                 'tbl_orders.problem_description',
-                'tbl_orders.conclusion',
                 'tbl_orders.application',
                 'tbl_orders.start_date',
                 'tbl_orders.end_date',
@@ -515,8 +538,8 @@ class OrdenesRepository
         return [
             'orden'             => $orden,
             'usuariosAsignados' => $this->obtenerUsuariosAsignadosOrden($pkOrden),
-            'evidencias'        => $this->obtenerEvidenciaOrden($pkOrden),
-            'resoluciones'      => $this->obtenerResolucionOrden($pkOrden),
+            'evidencias'        => $this->obtenerEvidenciaOrden($pkOrden, $baseUrl),
+            'resoluciones'      => $this->obtenerResolucionOrden($pkOrden, $baseUrl),
             'solucion'          => $this->obtenerDetalleSolucionOrden($pkOrden)
         ];
     }

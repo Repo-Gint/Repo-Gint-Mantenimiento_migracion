@@ -3,7 +3,7 @@ import { ChangeDetectorRef, Component, OnInit, OnDestroy } from '@angular/core';
 import { Router, RouterOutlet, NavigationEnd } from '@angular/router';
 import { Navbar } from '../components/navbar/navbar';
 import { Sidenav } from '../components/sidenav/sidenav';
-import { SessionService } from '../services/session/session';
+import { Inactivity } from '../services/inactivity/inactivity';
 import { filter } from 'rxjs/operators';
 import { Chart, registerables } from 'chart.js';
 import { MessagesService } from '../services/messages/messages';
@@ -34,7 +34,7 @@ export class Home implements OnInit, OnDestroy {
   private intervalo:     any;
 
   constructor(
-    private sessionService: SessionService,
+    private inactivity: Inactivity,
     private messages: MessagesService,
     private ch: ChangeDetectorRef,
     private ordenesService: OrdenesService,
@@ -57,8 +57,7 @@ export class Home implements OnInit, OnDestroy {
   }
 
   async ngOnInit(): Promise<any> {
-    this.sessionService.iniciarContador();
-
+    this.inactivity.iniciarVigilancia();
     this.messages.mensajeEsperar();
     await this.cargarMetricasDashboard();
     this.repetitiveInstruction();
@@ -265,6 +264,7 @@ export class Home implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.inactivity.detenerVigilancia();
     clearInterval(this.intervalo);
     if (this.chartMaquinas) this.chartMaquinas.destroy();
     if (this.chartResumen) this.chartResumen.destroy();

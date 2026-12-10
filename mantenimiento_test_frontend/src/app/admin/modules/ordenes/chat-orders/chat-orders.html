@@ -4,6 +4,24 @@
     <!-- ================= COLUMNA IZQUIERDA: Datos y Detalles ================= -->
     <div class="col-lg-5 col-xl-4">
 
+      <!-- Tarjeta: Detalles del Reporte -->
+      <div class="card card-custom-light p-3 animated-card">
+        <div class="card-body p-0" *ngFor="let orden of datosTabla">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="card-title m-0"><i class="bi bi-file-text me-2 text-primary"></i> Detalles del Reporte</h5>
+            <span class="badge bg-warning text-dark px-2 py-1">Falla Reportada</span>
+          </div>
+          <div class="p-2 info-box-light mb-2">
+            <small class="info-box-label d-block">Folio de Orden</small>
+            <strong class="text-primary fs-6">{{ orden.folio_orden }}</strong>
+          </div>
+          <div class="p-2 info-box-light">
+            <small class="info-box-label d-block">Descripción del Problema</small>
+            <p class="text-dark mb-0 fst-italic" style="font-size: 13px;">"{{ orden.problem_description }}"</p>
+          </div>
+        </div>
+      </div>
+
       <!-- Tarjeta: Datos de la orden -->
       <div class="card card-custom-light mb-4 p-3 animated-card">
         <div class="card-body p-0">
@@ -71,23 +89,6 @@
         </div>
       </div>
 
-      <!-- Tarjeta: Detalles del Reporte -->
-      <div class="card card-custom-light p-3 animated-card">
-        <div class="card-body p-0" *ngFor="let orden of datosTabla">
-          <div class="d-flex justify-content-between align-items-center mb-3">
-            <h5 class="card-title m-0"><i class="bi bi-file-text me-2 text-primary"></i> Detalles del Reporte</h5>
-            <span class="badge bg-warning text-dark px-2 py-1">Falla Reportada</span>
-          </div>
-          <div class="p-2 info-box-light mb-2">
-            <small class="info-box-label d-block">Folio de Orden</small>
-            <strong class="text-primary fs-6">{{ orden.folio_orden }}</strong>
-          </div>
-          <div class="p-2 info-box-light">
-            <small class="info-box-label d-block">Descripción del Problema</small>
-            <p class="text-dark mb-0 fst-italic" style="font-size: 13px;">"{{ orden.problem_description }}"</p>
-          </div>
-        </div>
-      </div>
 
     </div>
 

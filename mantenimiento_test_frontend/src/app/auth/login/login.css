@@ -1,175 +1,362 @@
 /* =========================================================
-   RESPONSIVIDAD Y COBERTURA COMPLETA DE PANTALLA
+   VARIABLES DE ESCENA 3D E IDENTIDAD INDUSTRIAL
    ========================================================= */
-
 :host {
+  --brand-navy-dark: #02162b;
+  --brand-navy: #034079;
+  --brand-navy-light: #0a58a3;
+  --brand-amber: #ffb703;
+  --brand-amber-dark: #f59e0b;
+  --brand-amber-glow: rgba(255, 183, 3, 0.42);
+  --surface-input: #f8fafc;
+  --border-input: #e2e8f0;
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+  --transition-smooth: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+
   display: block;
   min-height: 100vh;
-  background-color: #034079;
 }
 
-.img-cover {
-  object-fit: cover !important;
-  object-position: center !important;
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
+.login-viewport {
+  --rx: 0deg;
+  --ry: 0deg;
+  --bg-x: 0px;
+  --bg-y: 0px;
+  --glow-x: 50vw;
+  --glow-y: 50vh;
+
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, var(--brand-navy-light) 0%, var(--brand-navy) 52%, var(--brand-navy-dark) 100%);
 }
 
 /* =========================================================
-   CAMPOS DE TEXTO E ICONOS
+   CAPA 1: PLANO CAD 3D CON PARALAJE Y LUZ DINÁMICA
    ========================================================= */
+.cad-blueprint-layer {
+  position: absolute;
+  inset: -40px;
+  pointer-events: none;
+  z-index: 1;
+  transform: translate3d(var(--bg-x), var(--bg-y), 0) scale(1.03);
+  transition: transform 0.18s ease-out;
+  will-change: transform;
 
-.animated-input-group {
-  position: relative;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900'%3E%3Cg fill='none' font-family='Consolas,monospace'%3E%3Cline x1='30' y1='260' x2='520' y2='260' stroke='%23ffb703' stroke-opacity='0.4' stroke-dasharray='14 6 3 6'/%3E%3Cline x1='1080' y1='640' x2='1570' y2='640' stroke='%23ffb703' stroke-opacity='0.4' stroke-dasharray='14 6 3 6'/%3E%3Cg transform='translate(55, 130)'%3E%3Crect x='0' y='50' width='45' height='160' rx='3' stroke='%237dd3fc' stroke-opacity='0.5' stroke-width='1.5'/%3E%3Crect x='45' y='70' width='22' height='120' stroke='%237dd3fc' stroke-opacity='0.5' stroke-width='1.5'/%3E%3Crect x='24' y='30' width='30' height='20' stroke='%23ffb703' stroke-opacity='0.7' stroke-width='1.5'/%3E%3Crect x='24' y='210' width='30' height='20' stroke='%23ffb703' stroke-opacity='0.7' stroke-width='1.5'/%3E%3Cpath d='M 67 85 L 165 85 L 165 100 L 265 100 L 285 115 L 360 115 L 360 145 L 285 145 L 265 160 L 165 160 L 165 175 L 67 175 Z' stroke='%23bae6fd' stroke-opacity='0.55' stroke-width='1.6'/%3E%3Cpolygon points='215,58 245,58 225,96' stroke='%23ffb703' stroke-opacity='0.85' fill='%23ffb703' fill-opacity='0.18'/%3E%3Cline x1='230' y1='22' x2='230' y2='58' stroke='%23ffb703' stroke-opacity='0.85'/%3E%3Cline x1='165' y1='85' x2='165' y2='42' stroke='%237dd3fc' stroke-opacity='0.45'/%3E%3Cline x1='265' y1='100' x2='265' y2='42' stroke='%237dd3fc' stroke-opacity='0.45'/%3E%3Cline x1='165' y1='48' x2='265' y2='48' stroke='%237dd3fc' stroke-opacity='0.45'/%3E%3Ctext x='170' y='40' fill='%23ffb703' fill-opacity='0.85' font-size='12' font-weight='bold'%3E110.00 ±0.005 mm%3C/text%3E%3Ctext x='72' y='74' fill='%23bae6fd' fill-opacity='0.65' font-size='11'%3EØ 68.50 H7 // SPINDLE-A1%3C/text%3E%3Ctext x='0' y='255' fill='%23ffffff' fill-opacity='0.5' font-size='11'%3EDWG-NO: CNC-TRN-04 // RPM: 3,200%3C/text%3E%3C/g%3E%3Cg transform='translate(1110, 510)'%3E%3Cpath d='M 20 35 L 400 35 L 400 80 L 335 80 L 315 122 L 240 122 L 220 80 L 200 80 L 180 122 L 105 122 L 85 80 L 20 80 Z' stroke='%23bae6fd' stroke-opacity='0.55' stroke-width='1.6'/%3E%3Cpath d='M 5 140 L 80 140 C 95 140, 97 188, 112 188 L 173 188 C 188 188, 190 140, 205 140 L 215 140 C 230 140, 232 188, 247 188 L 308 188 C 323 188, 325 140, 340 140 L 415 140' stroke='%23ffb703' stroke-opacity='0.85' stroke-width='2'/%3E%3Crect x='20' y='202' width='380' height='58' rx='4' stroke='%237dd3fc' stroke-opacity='0.5' stroke-width='1.5'/%3E%3Ccircle cx='85' cy='231' r='8' stroke='%23ffb703' stroke-opacity='0.75'/%3E%3Ccircle cx='210' cy='231' r='8' stroke='%23ffb703' stroke-opacity='0.75'/%3E%3Ccircle cx='335' cy='231' r='8' stroke='%23ffb703' stroke-opacity='0.75'/%3E%3Ctext x='20' y='22' fill='%23ffffff' fill-opacity='0.5' font-size='11'%3ETHERMOFORM CAVITY // MOLD-TF-09%3C/text%3E%3Ctext x='98' y='250' fill='%23bae6fd' fill-opacity='0.65' font-size='11'%3EVAC-CH 01 // TEMP: 165°C%3C/text%3E%3Ctext x='345' y='170' fill='%23ffb703' fill-opacity='0.85' font-size='12' font-weight='bold'%3EZ: 48.2 mm%3C/text%3E%3C/g%3E%3Ctext x='32' y='38' fill='%23ffb703' fill-opacity='0.7' font-size='12' font-weight='bold'%3ESYS.MAINT // GI-LATAM INDUSTRIAL OS%3C/text%3E%3Ctext x='32' y='56' fill='%23bae6fd' fill-opacity='0.5' font-size='11'%3ETOLERANCE ISO 2768-mK | GRID 40x40%3C/text%3E%3Ctext x='1320' y='870' fill='%23ffb703' fill-opacity='0.7' font-size='12' font-weight='bold'%3ESEC-NODE: ACTIVE // v2.6%3C/text%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: center;
 }
 
+.cursor-spotlight {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    420px circle at var(--glow-x) var(--glow-y),
+    rgba(56, 189, 248, 0.16),
+    transparent 75%
+  );
+}
+
+/* =========================================================
+   CAPA 2: TARJETA 3D Y PANEL VISUAL LIMPIO
+   ========================================================= */
+.perspective-stage {
+  perspective: 1400px;
+}
+
+.login-card-3d {
+  position: relative;
+  border-radius: 1.15rem;
+  overflow: hidden;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 0.16s ease-out, box-shadow 0.3s ease;
+  will-change: transform;
+  box-shadow:
+    0 35px 70px -15px rgba(2, 12, 26, 0.9),
+    0 0 0 1px rgba(255, 255, 255, 0.2),
+    0 0 45px rgba(3, 64, 121, 0.5);
+}
+
+.card-specular-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.03) 35%,
+    transparent 60%
+  );
+}
+
+.visual-pane {
+  min-height: 500px;
+  background-color: var(--brand-navy-dark);
+  overflow: hidden;
+}
+
+.img-cover {
+  position: absolute;
+  inset: -14px;
+  width: calc(100% + 28px);
+  height: calc(100% + 28px);
+  object-fit: cover;
+  object-position: center;
+  transform: translate3d(calc(var(--bg-x) * 0.38), calc(var(--bg-y) * 0.38), 0);
+  transition: transform 0.18s ease-out;
+}
+
+/* Sombra sutil en el borde derecho de la imagen para unirla con profundidad al formulario */
+.visual-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to left, rgba(2, 22, 43, 0.38) 0%, transparent 18%);
+}
+
+/* =========================================================
+   PANEL DEL FORMULARIO DE ALTO IMPACTO
+   ========================================================= */
+.form-pane-3d {
+  position: relative;
+  background-color: #ffffff;
+  background-image: radial-gradient(rgba(3, 64, 121, 0.07) 1px, transparent 1px);
+  background-size: 18px 18px;
+  border-left: 3px solid var(--brand-amber);
+}
+
+.form-depth-layer,
+.logo-wrapper-3d {
+  transform: none;
+}
+
+.logo-img {
+  max-height: 86px;
+  filter: drop-shadow(0 6px 12px rgba(3, 64, 121, 0.12));
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.login-card-3d:hover .logo-img {
+  transform: scale(1.04);
+}
+
+/* =========================================================
+   INPUTS FLOTANTES CON BARRA LÁSER Y ELEVACIÓN 3D
+   ========================================================= */
 .form-floating-custom {
   position: relative;
   display: flex;
   align-items: center;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  transition: var(--transition-smooth);
+}
+
+.form-floating-custom:focus-within {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -6px rgba(3, 64, 121, 0.18);
+}
+
+.form-floating-custom .input-icon,
+.form-floating-custom .toggle-password-icon {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1.15rem;
+  color: #94a3b8;
+  transition: var(--transition-smooth);
+  z-index: 3;
 }
 
 .form-floating-custom .input-icon {
-  position: absolute;
-  left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 1.2rem;
-  color: #8c98a4;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  z-index: 3;
+  left: 16px;
   pointer-events: none;
 }
 
 .form-floating-custom .toggle-password-icon {
   position: absolute;
-  right: 14px;
+  right: 16px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 1.2rem;
-  color: #8c98a4;
+  font-size: 1.15rem;
+  color: #94a3b8;
   cursor: pointer;
-  transition: color 0.3s ease;
-  z-index: 3;
+  z-index: 10;
+  padding: 6px;
 }
 
 .form-floating-custom .toggle-password-icon:hover {
-  color: #034079;
+  color: var(--brand-navy);
+  transform: translateY(-50%) scale(1.1);
 }
 
 .custom-input {
   width: 100%;
-  height: 58px;
-  padding: 24px 42px 6px 45px !important;
+  height: 60px;
+  padding: 23px 44px 6px 48px;
   font-size: 0.95rem;
-  color: #212529;
-  background-color: #f8f9fa;
-  border: 2px solid #e9ecef;
-  border-radius: 8px;
+  font-weight: 500;
+  color: var(--text-main);
+  background-color: var(--surface-input);
+  border: 1.5px solid var(--border-input);
+  border-radius: 10px;
   outline: none;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: var(--transition-smooth);
 }
 
 .form-floating-custom label {
   position: absolute;
-  left: 45px;
+  left: 48px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 0.95rem;
-  color: #6c757d;
+  font-size: 0.94rem;
+  color: var(--text-muted);
   pointer-events: none;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: var(--transition-smooth);
 }
 
 .custom-input:focus,
 .custom-input:not(:placeholder-shown) {
   background-color: #ffffff;
-  border-color: #034079;
-  box-shadow: 0 4px 12px rgba(3, 64, 121, 0.12);
+  border-color: rgba(3, 64, 121, 0.35);
 }
 
 .custom-input:focus ~ label,
 .custom-input:not(:placeholder-shown) ~ label {
-  top: 14px;
+  top: 12px;
   transform: translateY(0);
   font-size: 0.72rem;
   font-weight: 700;
-  color: #034079;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--brand-navy);
 }
 
 .custom-input:focus ~ .input-icon,
 .custom-input:not(:placeholder-shown) ~ .input-icon {
-  color: #034079;
-  transform: translateY(-50%) scale(1.05);
+  color: var(--brand-navy);
+  transform: translateY(-50%) scale(1.08);
 }
 
-/* =========================================================
-   BOTÓN Y ANIMACIÓN WRAPPER
-   ========================================================= */
+/* Línea inferior que se expande desde el centro al enfocar el input */
+.focus-laser-bar {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--brand-navy), var(--brand-amber), var(--brand-navy));
+  transform: translateX(-50%);
+  transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 4;
+}
 
-.wrapper {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+.custom-input:focus ~ .focus-laser-bar {
   width: 100%;
 }
 
+/* =========================================================
+   BOTÓN PRINCIPAL CON DESTELLO METÁLICO Y FLECHA DIAMANTE
+   ========================================================= */
 .link_wrapper {
   position: relative;
-  display: inline-block;
+  display: block;
   width: 100%;
 }
 
 .my-login-btn {
-  width: 100%;
-  height: 55px;
-  background-color: #ffb703 !important;
-  color: #034079 !important;
-  border: 3px solid #ffb703 !important;
-  border-radius: 0 !important;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  transition: all 0.3s ease-in-out;
   position: relative;
   z-index: 2;
+  width: 100%;
+  height: 56px;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--brand-amber) 0%, var(--brand-amber-dark) 100%);
+  color: var(--brand-navy-dark);
+  border: 3px solid var(--brand-amber);
+  border-radius: 10px;
+  font-size: 0.96rem;
+  text-transform: uppercase;
+  letter-spacing: 1.4px;
+  box-shadow: 0 8px 22px var(--brand-amber-glow);
+  transition: var(--transition-smooth);
+}
+
+/* Reflejo de luz diagonal que cruza el botón al pasar el mouse */
+.btn-shimmer {
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(
+    120deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  transform: skewX(-25deg);
+  transition: left 0.6s ease;
+  pointer-events: none;
+}
+
+.link_wrapper:hover .btn-shimmer {
+  left: 140%;
 }
 
 .icon {
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  z-index: 1;
   width: 40px;
   height: 40px;
-  border: 3px solid #ffb703;
-  position: absolute;
-  top: 7px;
-  right: 15px;
-  transform: rotate(45deg);
-  opacity: 0;
-  transition: all 0.3s ease-in-out;
-  background-color: #fff;
-  z-index: 1;
   display: flex;
   justify-content: center;
   align-items: center;
+  background-color: #ffffff;
+  border: 3px solid var(--brand-amber);
+  border-radius: 7px;
+  transform: rotate(45deg);
+  opacity: 0;
+  box-shadow: 0 4px 12px rgba(255, 183, 3, 0.25);
+  transition: var(--transition-smooth);
 }
 
 .icon svg {
   width: 18px;
   height: 18px;
-  fill: #ffb703;
+  fill: var(--brand-amber-dark);
   transform: rotate(-45deg);
-  transition: all 0.3s ease-in-out;
 }
 
 .link_wrapper:hover .my-login-btn {
-  background-color: transparent !important;
-  color: #ffb703 !important;
-  width: calc(100% - 30px);
+  background: transparent;
+  color: var(--brand-navy);
+  width: calc(100% - 36px);
+  box-shadow: none;
 }
 
 .link_wrapper:hover .icon {
   opacity: 1;
-  right: 5px;
+  right: 6px;
+}
+
+@media (hover: none) {
+  .login-card-3d,
+  .cad-blueprint-layer,
+  .img-cover,
+  .form-depth-layer,
+  .logo-wrapper-3d {
+    transform: none !important;
+  }
 }

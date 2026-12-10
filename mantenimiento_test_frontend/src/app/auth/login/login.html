@@ -1,80 +1,77 @@
-<section class="min-vh-100 d-flex align-items-center justify-content-center p-0 p-sm-3" style="background-color: #034079;">
-  <div class="container-fluid container-xl">
-    <div class="row d-flex justify-content-center align-items-center min-vh-100 py-3">
-      <div class="col-12 col-xl-11">
-        <div class="card shadow-lg border-0" style="border-radius: 1rem; overflow: hidden;">
+<section #sceneContainer class="login-viewport min-vh-100 d-flex align-items-center justify-content-center p-3">
+  
+  <!-- Fondo Técnico CAD 3D -->
+  <div class="cad-blueprint-layer" aria-hidden="true"></div>
+  <div class="cursor-spotlight" aria-hidden="true"></div>
+
+  <!-- Escenario 3D Interactivo -->
+  <div class="container-xl position-relative z-2 perspective-stage">
+    <div class="row justify-content-center align-items-center">
+      <div class="col-12 col-xl-10">
+        
+        <div class="card login-card-3d border-0">
+          <div class="card-specular-sheen" aria-hidden="true"></div>
+
           <div class="row g-0 align-items-stretch">
             
-            <!-- Imagen lateral -->
-            <div class="col-md-6 d-none d-md-block position-relative">
+            <!-- Panel Lateral Visual (Limpio) -->
+            <div class="col-md-6 d-none d-md-block position-relative visual-pane">
               <img src="assets/images/fondo_login.jpg" 
-                   alt="Login image" 
-                   class="w-100 h-100 img-cover">
+                   alt="GI LATAM" 
+                   class="img-cover">
+              <div class="visual-vignette" aria-hidden="true"></div>
             </div>
             
-            <!-- Formulario -->
-            <div class="col-md-6 d-flex align-items-center bg-white">
-              <div class="card-body p-4 p-lg-5 text-black w-100">
+            <!-- Panel de Formulario de Alto Impacto -->
+            <div class="col-md-6 d-flex align-items-center form-pane-3d">
+              <div class="card-body p-4 p-lg-5 w-100 form-depth-layer">
 
-                <form [formGroup]="formLogin" autocomplete="off">
+                <form [formGroup]="formLogin" (ngSubmit)="iniciarSesion()" autocomplete="off">
 
-                  <div class="text-center mb-4">
-                    <img src="assets/images/logo.png" class="img-fluid logo-img" style="max-height: 90px;">
+                  <!-- Logo con elevación 3D -->
+                  <div class="text-center mb-4 logo-wrapper-3d">
+                    <img src="assets/images/logo.png" alt="GI LATAM" class="img-fluid logo-img">
                   </div>
 
-                  <!-- Campo Correo Animado -->
-                  <div class="animated-input-group mb-4">
-                    <div class="form-floating-custom">
-                      <i class="bi bi-envelope-fill input-icon"></i>
-                      <input type="email" 
-                             id="busines_mailInput" 
-                             class="custom-input" 
-                             formControlName="busines_mail" 
-                             placeholder=" " />
-                      <label for="busines_mailInput">Correo electrónico</label>
-                    </div>
+                  <!-- Campo Correo -->
+                  <div class="form-floating-custom mb-3">
+                    <i class="bi bi-envelope-fill input-icon"></i>
+                    <input type="email" id="busines_mailInput" class="custom-input" formControlName="busines_mail" placeholder=" " />
+                    <label for="busines_mailInput">Correo electrónico</label>
+                    <span class="focus-laser-bar" aria-hidden="true"></span>
                   </div>
 
-                  <!-- Campo Contraseña Animado -->
-                  <div class="animated-input-group mb-4">
-                    <div class="form-floating-custom">
-                      <i class="bi bi-lock-fill input-icon"></i>
-                      <input [type]="mostrarPassword ? 'text' : 'password'" 
-                             id="passwordInput" 
-                             class="custom-input" 
-                             formControlName="password" 
-                             placeholder=" " />
-                      <label for="passwordInput">Contraseña</label>
-                      <i class="bi" 
-                         [ngClass]="mostrarPassword ? 'bi-eye-slash-fill' : 'bi-eye-fill'" 
-                         class="toggle-password-icon" 
-                         (click)="toggleMostrarPassword()"></i>
-                    </div>
+                  <!-- Campo Contraseña -->
+                  <div class="form-floating-custom mb-4">
+                    <i class="bi bi-lock-fill input-icon"></i>
+                    <input [type]="mostrarPassword ? 'text' : 'password'" id="passwordInput" class="custom-input" formControlName="password" placeholder=" " />
+                    <label for="passwordInput">Contraseña</label>
+                    <i class="bi toggle-password-icon"
+                       [ngClass]="mostrarPassword ? 'bi-eye-slash-fill' : 'bi-eye-fill'"
+                       (click)="toggleMostrarPassword()"></i>
+                    <span class="focus-laser-bar" aria-hidden="true"></span>
                   </div>
 
                   <!-- Botón de Inicio de Sesión -->
-                  <div class="d-grid gap-2">
-                    <div class="wrapper">
-                      <div class="link_wrapper">
-                        <button type="button" class="btn btn-lg fw-bold my-login-btn" (click)="iniciarSesion()">
-                          Iniciar Sesión
-                        </button>
-                        <div class="icon">
-                          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 268.832 268.832">
-                            <path d="M265.17 125.577l-80-80c-4.88-4.88-12.796-4.88-17.677 0-4.882 4.882-4.882 12.796 0 17.678l58.66 58.66H12.5c-6.903 0-12.5 5.598-12.5 12.5 0 6.903 5.597 12.5 12.5 12.5h213.654l-58.66 58.662c-4.88 4.882-4.88 12.796 0 17.678 2.44 2.44 5.64 3.66 8.84 3.66s6.398-1.22 8.84-3.66l79.997-80c4.883-4.882 4.883-12.796 0-17.678z"/>
-                          </svg>
-                        </div>
-                      </div>
+                  <div class="link_wrapper mt-2">
+                    <button type="submit" class="btn fw-bold my-login-btn">
+                      <span class="btn-text">Iniciar Sesión</span>
+                      <span class="btn-shimmer" aria-hidden="true"></span>
+                    </button>
+                    <div class="icon" aria-hidden="true">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 268.832 268.832">
+                        <path d="M265.17 125.577l-80-80c-4.88-4.88-12.796-4.88-17.677 0-4.882 4.882-4.882 12.796 0 17.678l58.66 58.66H12.5c-6.903 0-12.5 5.598-12.5 12.5 0 6.903 5.597 12.5 12.5 12.5h213.654l-58.66 58.662c-4.88 4.882-4.88 12.796 0 17.678 2.44 2.44 5.64 3.66 8.84 3.66s6.398-1.22 8.84-3.66l79.997-80c4.883-4.882 4.883-12.796 0-17.678z"/>
+                      </svg>
                     </div>
                   </div>
 
                 </form>
-
               </div>
             </div>
 
           </div>
         </div>
+
       </div>
     </div>
   </div>

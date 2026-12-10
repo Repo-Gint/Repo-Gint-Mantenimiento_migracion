@@ -8,7 +8,7 @@ import { UsuariosService } from '../../../services/api/usuarios/usuarios';
 import { AsignarOrden } from '../asignar-orden/asignar-orden';
 import { api } from '../../../../../environments/environments';
 
-@Component({
+@Component({ 
   selector: 'app-registrar-orden',
   imports: [CommonModule, ReactiveFormsModule],
   standalone: true,
@@ -254,7 +254,6 @@ export class RegistrarOrden implements OnInit {
       delivery_date:        [''],
       id_users:             [''],
       problem_description:  ['', Validators.required],
-      conclusion:           ['', Validators.required],
       id_type_maintenances: ['', Validators.required],
       id_priority:          ['', Validators.required],
       order_folio:          ['ORD-GEN-M']
@@ -263,8 +262,8 @@ export class RegistrarOrden implements OnInit {
 
   private async verificarPermisosDesdeApi(): Promise<void> {
     try {
-      const respuesta: any = await this.usuarios.obtenerPermisosUsuarioActual().toPromise();
-      const permisos: string[] = respuesta?.permisos || [];
+      const respuesta:   any = await this.usuarios.obtenerPermisosUsuarioActual().toPromise();
+      const permisos:    string[] = respuesta?.permisos || [];
       const rolUsuario = Number(respuesta?.id_rol_users || 1);
 
       this.usuarioSesion   = respuesta;
@@ -534,7 +533,7 @@ export class RegistrarOrden implements OnInit {
         id_departaments:      orden.id_departaments,
         id_type_maintenances: orden.id_type_maintenances,
         problem_description:  orden.problem_description,
-        conclusion:           orden.conclusion
+
       }, { emitEvent: false });
 
       this.aplicarAreaSegunTipoOrden(false);
@@ -572,7 +571,6 @@ export class RegistrarOrden implements OnInit {
       }, 50);
 
     } catch (error) {
-      console.error('Error al obtener detalle de orden:', error);
       this.messages.mensajeGenerico('Error al obtener el detalle de la orden', 'error');
     }
   }
@@ -673,7 +671,7 @@ export class RegistrarOrden implements OnInit {
           }
         }, 60);
       };
-
+      
       reader.readAsDataURL(file);
     }
   }
@@ -732,11 +730,9 @@ export class RegistrarOrden implements OnInit {
       this.messages.mensajeEsperar();
 
       const formData = new FormData();
+      
       Object.keys(this.formOrden.value).forEach(key => {
-        const valor = this.formOrden.value[key];
-        if (valor !== null && valor !== undefined && valor !== '') {
-          formData.append(key, valor);
-        }
+        formData.append(key, this.formOrden.value[key]);
       });
 
       this.files.forEach(file => {
@@ -745,19 +741,15 @@ export class RegistrarOrden implements OnInit {
 
       this.ordenes.registrarOrden(formData).toPromise().then(
         (respuesta: any) => {
-          const targetId = respuesta?.pkOrden || respuesta?.id_order;
-          if (targetId) {
-            this.obtenerDetalleOrden(targetId).then(() => {
-              this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
-            });
-          } else {
-            this.messages.mensajeGenerico(respuesta?.mensaje || 'Registrado con éxito', 'success');
-          }
+          this.obtenerDetalleOrden(respuesta.pkOrden).then(() => {
+            this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
+          });
+          this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
+
           this.modal.cerrarModal();
         },
         error => {
-          console.error(error);
-          this.messages.mensajeGenerico('Ocurrió un error al registrar la orden', 'error');
+          this.messages.mensajeGenerico('error', 'error');
         }
       );
     });
@@ -854,8 +846,7 @@ export class RegistrarOrden implements OnInit {
       return;
     }
 
-    this.messages.mensajeConfirmacionCustom(
-      '¿Está seguro de cerrar sin guardar cambios?', 'question', 'Cancelar registro'
+    this.messages.mensajeConfirmacionCustom('¿Está seguro de cerrar sin guardar cambios?', 'question', 'Cancelar registro'
     ).then(res => {
       if (!res.isConfirmed) return;
       this.modal.cerrarModal();

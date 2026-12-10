@@ -4,7 +4,7 @@
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
       <h4 class="m-0 fw-bold title-highlight">
         <i class="bi bi-journal-plus me-2 text-primary-custom"></i>
-        {{ pkOrden == null ? 'Registrar' : 'Actualizar'}} orden
+        {{ pkOrden == null ? 'Registrar' : 'Actualizar'}} Orden
       </h4> 
       <span class="badge badge-status" [ngClass]="pkOrden == null ? 'bg-accent' : 'bg-info-custom'">
         {{ pkOrden == null ? 'Nueva Solicitud' : 'Actualizar Orden' }}
@@ -13,8 +13,8 @@
 
     <nav class="mt-2"> 
       <ol class="breadcrumb m-0"> 
-        <li class="breadcrumb-item">ordenes</li> 
-        <li class="breadcrumb-item active"> {{ pkOrden == null ? 'Registrar' : 'Actualizar'}} orden </li> 
+        <li class="breadcrumb-item">Ordenes</li> 
+        <li class="breadcrumb-item active"> {{ pkOrden == null ? 'Registrar' : 'Actualizar'}} Orden </li> 
       </ol> 
     </nav> 
   </div> 
@@ -28,9 +28,7 @@
         <!-- SELECTOR 3D: Tipo de Orden -->
         <div class="col-md-6 col-lg-4"> 
           <div class="custom-dropdown-container position-relative">
-            <div class="form-floating-custom" [class.bg-light]="tipoOrdenBloqueado"
-                 [style.cursor]="tipoOrdenBloqueado ? 'not-allowed' : 'pointer'"
-                 (click)="toggleDropdown('tipoOrden')">
+            <div class="form-floating-custom" [class.bg-light]="tipoOrdenBloqueado" [style.cursor]="tipoOrdenBloqueado ? 'not-allowed' : 'pointer'" (click)="toggleDropdown('tipoOrden')">
               <i class="bi bi-tag-fill input-icon"></i>
               <div class="custom-select-trigger">
                 {{ obtenerNombreSeleccionado('id_type_orders', listatipoOrden, 'id_type_orders', 'type_orders') }}
@@ -56,10 +54,7 @@
         <!-- SELECTOR 3D: Área (Oculto cuando es Mantenimiento General) -->
         <div class="col-md-6 col-lg-4" *ngIf="!esMantenimientoGeneral"> 
           <div class="custom-dropdown-container position-relative">
-            <div class="form-floating-custom"
-                 [class.bg-light]="areaBloqueada"
-                 [style.cursor]="areaBloqueada ? 'not-allowed' : 'pointer'"
-                 (click)="toggleDropdown('area')">
+            <div class="form-floating-custom" [class.bg-light]="areaBloqueada" [style.cursor]="areaBloqueada ? 'not-allowed' : 'pointer'" (click)="toggleDropdown('area')">
               <i class="bi bi-geo-alt-fill input-icon"></i>
               <div class="custom-select-trigger">
                 {{ obtenerNombreSeleccionado('id_area', listaAreas, 'id_area', 'area') }}
@@ -69,8 +64,7 @@
 
             <div class="custom-dropdown-menu" *ngIf="!areaBloqueada && dropdownAbierto === 'area'">
               <label class="flipBox" *ngFor="let item of listaAreas">
-                <input type="checkbox" [checked]="formOrden.get('id_area')?.value === item.id_area"
-                       (change)="seleccionarOpcion('id_area', item.id_area)" />
+                <input type="checkbox" [checked]="formOrden.get('id_area')?.value === item.id_area" (change)="seleccionarOpcion('id_area', item.id_area)" />
                 <span class="flipBox_boxOuter">
                   <span class="flipBox_box">
                     <div></div><div></div><div></div><div></div><div></div><div></div>
@@ -96,8 +90,7 @@
 
             <div class="custom-dropdown-menu" *ngIf="dropdownAbierto === 'catMaquina'">
               <label class="flipBox" *ngFor="let item of listacatalogoMaquina">
-                <input type="checkbox" [checked]="formOrden.get('id_cat_machines')?.value === item.id_cat_machines"
-                       (change)="seleccionarOpcion('id_cat_machines', item.id_cat_machines)" />
+                <input type="checkbox" [checked]="formOrden.get('id_cat_machines')?.value === item.id_cat_machines" (change)="seleccionarOpcion('id_cat_machines', item.id_cat_machines)" />
                 <span class="flipBox_boxOuter">
                   <span class="flipBox_box">
                     <div></div><div></div><div></div><div></div><div></div><div></div>
@@ -123,8 +116,7 @@
 
             <div class="custom-dropdown-menu" *ngIf="dropdownAbierto === 'maquina'">
               <label class="flipBox" *ngFor="let item of listaMaquinas">
-                <input type="checkbox" [checked]="formOrden.get('id_machines')?.value === item.id_machines"
-                       (change)="seleccionarOpcion('id_machines', item.id_machines)" />
+                <input type="checkbox" [checked]="formOrden.get('id_machines')?.value === item.id_machines" (change)="seleccionarOpcion('id_machines', item.id_machines)" />
                 <span class="flipBox_boxOuter">
                   <span class="flipBox_box">
                     <div></div><div></div><div></div><div></div><div></div><div></div>
@@ -140,10 +132,7 @@
         <!-- SELECTOR 3D: Departamento (Bloqueado si es usuario normal) -->
         <div class="col-md-6 col-lg-4"> 
           <div class="custom-dropdown-container position-relative">
-            <div class="form-floating-custom"
-                 [class.bg-light]="!esAdminOTecnico"
-                 [style.cursor]="!esAdminOTecnico ? 'not-allowed' : 'pointer'"
-                 (click)="toggleDropdown('departamento')">
+            <div class="form-floating-custom" [class.bg-light]="!esAdminOTecnico" [style.cursor]="!esAdminOTecnico ? 'not-allowed' : 'pointer'" (click)="toggleDropdown('departamento')">
               <i class="bi bi-building-fill input-icon"></i>
               <div class="custom-select-trigger">
                 {{ obtenerNombreSeleccionado('id_departaments', listaDepartamentos, 'id_departaments', 'Departament_ES') }}
@@ -153,9 +142,7 @@
 
             <div class="custom-dropdown-menu" *ngIf="esAdminOTecnico && dropdownAbierto === 'departamento'">
               <label class="flipBox" *ngFor="let item of listaDepartamentos">
-                <input type="checkbox" 
-                       [checked]="formOrden.get('id_departaments')?.value === item.id_departaments"
-                       (change)="seleccionarOpcion('id_departaments', item.id_departaments)" />
+                <input type="checkbox" [checked]="formOrden.get('id_departaments')?.value === item.id_departaments" (change)="seleccionarOpcion('id_departaments', item.id_departaments)" />
                 <span class="flipBox_boxOuter">
                   <span class="flipBox_box">
                     <div></div><div></div><div></div><div></div><div></div><div></div>
@@ -171,10 +158,7 @@
         <!-- SELECTOR 3D: Solicitante (Visible para todos; bloqueado con el usuario logueado si no es Admin/Técnico) -->
         <div class="col-md-6 col-lg-4"> 
           <div class="custom-dropdown-container position-relative">
-            <div class="form-floating-custom"
-                 [class.bg-light]="!esAdminOTecnico"
-                 [style.cursor]="!esAdminOTecnico ? 'not-allowed' : 'pointer'"
-                 (click)="toggleDropdown('empleado')">
+            <div class="form-floating-custom" [class.bg-light]="!esAdminOTecnico" [style.cursor]="!esAdminOTecnico ? 'not-allowed' : 'pointer'" (click)="toggleDropdown('empleado')">
               <i class="bi bi-person-fill input-icon"></i>
               <div class="custom-select-trigger">
                 {{ obtenerNombreSeleccionado('id_employee', listaEmpleados, 'id_employee', 'Name') }}
@@ -280,11 +264,7 @@
         <div class="col-md-6 col-lg-4" *ngIf="mostrarCampoFechaEntrega">
           <div class="form-floating-custom">
             <i class="bi bi-calendar-check-fill input-icon"></i>
-            <input type="date"
-                   class="custom-select-trigger border-0 bg-transparent shadow-none w-100"
-                   style="outline: none;"
-                   formControlName="delivery_date"
-                   id="delivery_date" />
+            <input type="date" class="custom-select-trigger border-0 bg-transparent shadow-none w-100" style="outline: none;" formControlName="delivery_date" id="delivery_date" />
             <label for="delivery_date" style="top: 10px; transform: translateY(0) scale(0.85);">Fecha de entrega</label>
           </div>
         </div>
@@ -299,15 +279,6 @@
           </div>
         </div>
         
-        <div class="col-12"> 
-          <div class="form-floating-custom">
-            <i class="bi bi-card-text input-icon textarea-icon"></i>
-            <textarea #problemTextarea class="custom-textarea" rows="3" formControlName="conclusion" id="conclusion" placeholder=" "
-                      (input)="adjustTextareaHeight($event)"></textarea>
-            <label for="conclusion">Comentario</label>
-          </div>
-        </div> 
-
         <!-- Dropzone de Carga de Archivos -->
         <div class="col-12"> 
           <label class="section-label mb-2 fw-semibold text-dark">

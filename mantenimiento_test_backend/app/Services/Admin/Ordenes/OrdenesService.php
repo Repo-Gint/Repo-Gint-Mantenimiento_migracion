@@ -18,6 +18,7 @@ use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -54,6 +55,21 @@ class OrdenesService
         $this->tipoOrdenRepository           = $TipoOrdenRepository;
         $this->prioridadOrdenRepository      = $PrioridadOrdenRepository;
         $this->maquinasCatalogoRepository    = $MaquinasCatalogoRepository;
+    }
+
+    private function getBackendUrl(): string
+    {
+        return rtrim((string) config('app.url'), '/');
+    }
+
+    private function getFrontendUrl(): string
+    {
+        return rtrim((string) config('app.frontend_url'), '/');
+    }
+
+    private function getMailFromAddress(): string
+    {
+        return trim((string) config('mail.from.address'));
     }
 
     public function verificarPermisoUsuario(Request $request, string $slug): bool
@@ -198,11 +214,10 @@ class OrdenesService
         $esPreventivoPorMantenimiento = false;
 
         if (!empty($orden['id_type_maintenances'])) {
-            $tipoMant = DB::table('cat_type_maintenances')
-                ->where('id_type_maintenances', (int)$orden['id_type_maintenances'])
-                ->value('type_maintenances');
+            $tipoMantObj = $this->ordenesRepository->obtenerTipoMantenimientoPorId((int)$orden['id_type_maintenances']);
+            $tipoMant    = $tipoMantObj->type_maintenances ?? '';
 
-            $esPreventivoPorMantenimiento = $tipoMant && str_contains(mb_strtolower((string)$tipoMant), 'preventivo');
+            $esPreventivoPorMantenimiento = $tipoMant !== '' && str_contains(mb_strtolower((string)$tipoMant), 'preventivo');
         }
 
         if (!$esPreventivoPorTipoOrden && !$esPreventivoPorMantenimiento) {
@@ -223,13 +238,56 @@ class OrdenesService
         $this->ordenesRepository->registrarMensajeOrden([
             'id_order'         => $idOrder,
             'id_users'         => $idUser ?: 1,
-            'busines_mail'     => $businessMail ?? config('mail.from.address', 'sistema@localhost'),
+            'busines_mail'     => $businessMail ?? $this->getMailFromAddress(),
             'remitente_nombre' => 'Sistema de Mantenimiento',
             'subject'          => $subject,
             'content'          => $content,
             'id_status_order'  => $idStatusOrder,
             'es_admin'         => true,
         ]);
+    }
+
+    private function obtenerCopiasNotificacion(?int $idJefeArea = null, ?string $excluirCorreo = null): array
+    {
+        $copias = array_values(array_filter(array_map('trim', (array) config('mail.admin_recipients', []))));
+
+        if (!empty($idJefeArea)) {
+            $correoJefe = $this->ordenesRepository->obtenerCorreoUsuarioPorId((int) $idJefeArea);
+            if ($correoJefe) {
+                $copias[] = $correoJefe;
+            }
+        }
+
+        $copias = array_unique(array_filter($copias, fn($c) => filter_var($c, FILTER_VALIDATE_EMAIL)));
+
+        if ($excluirCorreo) {
+            $excluirLower = mb_strtolower(trim($excluirCorreo));
+            $copias = array_values(array_filter(
+                $copias,
+                fn($c) => mb_strtolower($c) !== $excluirLower
+            ));
+        }
+
+        return array_values($copias);
+    }
+
+    private function enviarCorreoConCopias(?string $destinatario, Mailable $mailable, ?int $idJefeArea = null, bool $incluirCopias = true): void
+    {
+        $destinatario = trim((string) $destinatario);
+        if ($destinatario === '' || !filter_var($destinatario, FILTER_VALIDATE_EMAIL)) {
+            return;
+        }
+
+        $mail = Mail::to($destinatario);
+
+        if ($incluirCopias) {
+            $copias = $this->obtenerCopiasNotificacion($idJefeArea, $destinatario);
+            if (!empty($copias)) {
+                $mail->cc($copias);
+            }
+        }
+
+        $mail->send($mailable);
     }
 
     private function construirDatosNotificacionEstatus(
@@ -255,6 +313,7 @@ class OrdenesService
             3       => '&#9888;',
             5       => '&#10003;',
             6       => '&#8644;',
+            7       => '&#9888;',
             default => '&#10005;',
         };
 
@@ -269,7 +328,7 @@ class OrdenesService
             'status_id'     => $idStatusOrder,
             'status_color'  => $statusModel->color ?? '#6c757d',
             'status_icon'   => $icono,
-            'url'           => config('app.frontend_url', 'http://localhost:4200') . '/login',
+            'url'           => $this->getFrontendUrl() . '/login',
         ], $extras);
     }
 
@@ -349,11 +408,13 @@ class OrdenesService
         });
 
         $empleado        = $this->ordenesRepository->obtenerEmpleadoPorId((int)$orden['id_employee']);
-        $nombreRemitente = $empleado ? $empleado->name : 'Usuario del Sistema';
+        $nombreRemitente = $empleado ? ($empleado->Name ?? $empleado->name ?? 'Usuario del Sistema') : 'Usuario del Sistema';
         $fechaEntrega    = !empty($registro->delivery_date)
             ? Carbon::parse($registro->delivery_date)->locale('es')->translatedFormat('d \d\e F \d\e Y')
             : null;
+        $idJefeArea      = !empty($orden['id_users']) ? (int)$orden['id_users'] : null;
 
+        // 1. Correo directo al solicitante de la orden
         if ($empleado && !empty($empleado->busines_mail)) {
             $mensajeUsuario = $fechaEntrega
                 ? "Has creado una orden de mantenimiento preventivo. Tu orden estará lista para la fecha: {$fechaEntrega}."
@@ -364,21 +425,22 @@ class OrdenesService
                 'content'       => $mensajeUsuario,
                 'remitente'     => $nombreRemitente,
                 'delivery_date' => $fechaEntrega,
-                'url'           => config('app.frontend_url', 'http://localhost:4200') . '/login'
+                'url'           => $this->getFrontendUrl() . '/login'
             ];
-            Mail::to($empleado->busines_mail)->send(new OrderMessageMail($detallesUsuario));
+            $this->enviarCorreoConCopias($empleado->busines_mail, new OrderMessageMail($detallesUsuario), null, false);
         }
 
-        $correoAdmin = config('mail.from.address');
-        if (!empty($correoAdmin)) {
+        // 2. Correo a Mantenimiento con CC a MAIL_ADMIN_RECIPIENTS + Jefe de Área
+        $correoAdmin = $this->getMailFromAddress();
+        if ($correoAdmin !== '') {
             $detallesAdmin = [
                 'folio'         => 'ORD-' . $registro->id_order,
                 'content'       => 'Tienes una nueva orden (ORD-' . $registro->id_order . '), deseas darle seguimiento dale click para entrar a la plataforma.',
                 'remitente'     => $nombreRemitente,
                 'delivery_date' => $fechaEntrega,
-                'url'           => config('app.frontend_url', 'http://localhost:4200') . '/login'
+                'url'           => $this->getFrontendUrl() . '/login'
             ];
-            Mail::to($correoAdmin)->send(new OrderMessageMail($detallesAdmin));
+            $this->enviarCorreoConCopias($correoAdmin, new OrderMessageMail($detallesAdmin), $idJefeArea, true);
         }
 
         return response()->json([
@@ -452,7 +514,7 @@ class OrdenesService
     {
         $orden             = $this->ordenesRepository->obtenerDetalleOrden($pkOrden);
         $usuariosAsignados = $this->ordenesRepository->obtenerUsuariosAsignadosOrden($pkOrden);
-        $evidencias        = $this->ordenesRepository->obtenerEvidenciaOrden($pkOrden);
+        $evidencias        = $this->ordenesRepository->obtenerEvidenciaOrden($pkOrden, $this->getBackendUrl());
 
         return response()->json([
             'orden'             => $orden,
@@ -518,7 +580,12 @@ class OrdenesService
                     !empty($tecnicosAsignados) ? ['technicians' => $tecnicosAsignados] : []
                 );
 
-                Mail::to($ordenInfo->user_business_mail)->send(new OrderStatusMail($correoData));
+                $this->enviarCorreoConCopias(
+                    $ordenInfo->user_business_mail,
+                    new OrderStatusMail($correoData),
+                    $ordenInfo->id_users ?? null,
+                    true
+                );
             }
         }
 
@@ -582,7 +649,12 @@ class OrdenesService
                 ['technicians' => $tecnicosAsignados]
             );
 
-            Mail::to($correoDestinatario)->send(new OrderStatusMail($correoData));
+            $this->enviarCorreoConCopias(
+                $correoDestinatario,
+                new OrderStatusMail($correoData),
+                $ordenInfo->id_users ?? null,
+                true
+            );
         }
 
         return response()->json([
@@ -603,7 +675,7 @@ class OrdenesService
         $usuarios = $usuarios->map(function ($value) use ($asignados) {
             return [
                 'value'   => $value->id_users,
-                'label'   => $value->Name,
+                'label'   => trim("{$value->Name} {$value->Paternal} {$value->Maternal}"),
                 'checked' => $asignados->contains($value->id_users)
             ];
         });
@@ -639,18 +711,23 @@ class OrdenesService
             $this->ordenesRepository->registrarMensajeOrden($requestData);
             $ordenInfo = $this->ordenesRepository->obtenerCorreoYFolioOrden((int)$requestData['id_order']);
 
-            $destinatario = $requestData['es_admin']
-                ? $ordenInfo->user_business_mail
-                : config('mail.from.address');
+            $destinatario = !empty($requestData['es_admin'])
+                ? ($ordenInfo->user_business_mail ?? null)
+                : $this->getMailFromAddress();
 
             $detallesCorreo = [
                 'folio'     => $ordenInfo->folio,
                 'content'   => $requestData['content'],
                 'remitente' => $requestData['remitente_nombre'] ?? 'Administración',
-                'url'       => config('app.frontend_url', 'http://localhost:4200') . '/admin/ordenes/consulta-ordenes'
+                'url'       => $this->getFrontendUrl() . '/admin/ordenes/consulta-ordenes'
             ];
 
-            Mail::to($destinatario)->send(new OrderMessageMail($detallesCorreo));
+            $this->enviarCorreoConCopias(
+                $destinatario,
+                new OrderMessageMail($detallesCorreo),
+                $ordenInfo->id_users ?? null,
+                true
+            );
         });
 
         return response()->json([
@@ -793,7 +870,7 @@ class OrdenesService
                 }
 
                 if ($id_status_order === 5) {
-                    $baseUrl                = config('app.url', 'http://localhost:8000') . '/api/ordenes/calificar-solucion';
+                    $baseUrl                = $this->getBackendUrl() . '/api/ordenes/calificar-solucion';
                     $extras['solution']     = $solutionData;
                     $extras['url_aceptar']  = "{$baseUrl}?id_order={$id_order}&respuesta=aceptado";
                     $extras['url_rechazar'] = "{$baseUrl}?id_order={$id_order}&respuesta=rechazado";
@@ -807,7 +884,12 @@ class OrdenesService
                     $extras
                 );
 
-                Mail::to($correoDestino)->send(new OrderStatusMail($correoData, $pdfContentAlVuelo));
+                $this->enviarCorreoConCopias(
+                    $correoDestino,
+                    new OrderStatusMail($correoData, $pdfContentAlVuelo),
+                    $ordenInfo->id_users ?? null,
+                    true
+                );
             }
         });
 
@@ -820,42 +902,69 @@ class OrdenesService
     public function calificarSolucionOrden(int $id_order, string $respuesta)
     {
         $ordenInfo           = $this->ordenesRepository->obtenerCorreoYFolioOrden($id_order);
-        $correoMantenimiento = config('mail.from.address');
+        $correoMantenimiento = $this->getMailFromAddress();
+        $idJefeArea          = $ordenInfo->id_users ?? null;
+        $folio               = $ordenInfo->folio ?? ('ORD-' . $id_order);
 
         if ($respuesta === 'aceptado') {
+            DB::transaction(function () use ($id_order, $ordenInfo, $folio) {
+                $this->ordenesRepository->cambiarStatusOrder($id_order, 5);
+
+                $this->registrarBitacoraSistemaEnChat(
+                    $id_order,
+                    'Solución Aceptada - Finalizado',
+                    "El usuario " . ($ordenInfo->employee_name ?? 'Solicitante') . " ha ACEPTADO la solución de la orden {$folio}. La orden quedó concluida en estatus Finalizado.",
+                    5,
+                    $ordenInfo->user_business_mail ?? null
+                );
+            });
+
             $detallesExito = [
-                'folio'     => $ordenInfo->folio ?? ('ORD-' . $id_order),
-                'content'   => 'El usuario ' . ($ordenInfo->employee_name ?? '') . ' ha ACEPTADO la solución de la orden ' . ($ordenInfo->folio ?? '') . '. La orden ha quedado concluida.',
+                'folio'     => $folio,
+                'content'   => 'El usuario ' . ($ordenInfo->employee_name ?? '') . ' ha ACEPTADO la solución de la orden ' . $folio . '. La orden ha quedado concluida en estatus Finalizado.',
                 'remitente' => $ordenInfo->employee_name ?? 'Cliente',
-                'url'       => config('app.frontend_url', 'http://localhost:4200/login') . '/admin/ordenes/detalle/' . $id_order
+                'url'       => $this->getFrontendUrl() . '/admin/ordenes/detalle/' . $id_order
             ];
-            Mail::to($correoMantenimiento)->send(new OrderMessageMail($detallesExito));
+            $this->enviarCorreoConCopias($correoMantenimiento, new OrderMessageMail($detallesExito), $idJefeArea, true);
 
             return view('ordenes.mensajes-respuesta', [
                 'titulo'  => '¡Muchas gracias!',
-                'mensaje' => 'Agradecemos su confirmación. La orden ' . ($ordenInfo->folio ?? '') . ' ha quedado concluida satisfactoriamente.',
+                'mensaje' => 'Agradecemos su confirmación. La orden ' . $folio . ' ha quedado concluida satisfactoriamente.',
                 'tipo'    => 'success'
             ]);
         }
 
+        // Si el usuario rechaza la solución -> Estatus 7 (Rechazado)
+        DB::transaction(function () use ($id_order, $ordenInfo, $folio) {
+            $this->ordenesRepository->cambiarStatusOrder($id_order, 7);
+
+            $this->registrarBitacoraSistemaEnChat(
+                $id_order,
+                'Solución Rechazada por el Usuario',
+                "El usuario " . ($ordenInfo->employee_name ?? 'Solicitante') . " ha RECHAZADO la solución de la orden {$folio}. La orden pasó a estatus Rechazado para ser atendida nuevamente.",
+                7,
+                $ordenInfo->user_business_mail ?? null
+            );
+        });
+
         $detallesAlerta = [
-            'folio'     => $ordenInfo->folio ?? ('ORD-' . $id_order),
-            'content'   => 'El usuario ha indicado que NO está conforme con la solución aplicada en la orden ' . ($ordenInfo->folio ?? '') . '. Se requiere revisión.',
+            'folio'     => $folio,
+            'content'   => 'El usuario ' . ($ordenInfo->employee_name ?? '') . ' ha RECHAZADO la solución aplicada en la orden ' . $folio . '. La orden cambió a estatus Rechazado y requiere nueva atención.',
             'remitente' => $ordenInfo->employee_name ?? 'Cliente',
-            'url'       => config('app.frontend_url', 'http://localhost:4200/login') . '/admin/ordenes/detalle/' . $id_order
+            'url'       => $this->getFrontendUrl() . '/admin/ordenes/detalle/' . $id_order
         ];
-        Mail::to($correoMantenimiento)->send(new OrderMessageMail($detallesAlerta));
+        $this->enviarCorreoConCopias($correoMantenimiento, new OrderMessageMail($detallesAlerta), $idJefeArea, true);
 
         return view('ordenes.mensajes-respuesta', [
-            'titulo'  => 'Solicitud de revisión registrada',
-            'mensaje' => 'En breve se le notificará al departamento de mantenimiento que la solución de la orden ' . ($ordenInfo->folio ?? '') . ' no fue satisfactoria.',
+            'titulo'  => 'Orden marcada como Rechazada',
+            'mensaje' => 'La orden ' . $folio . ' ha cambiado a estatus Rechazado y se notificó al departamento de mantenimiento para su revisión.',
             'tipo'    => 'warning'
         ]);
     }
 
     public function generarPdfOrden(int $pkOrden)
     {
-        $datosPdf = $this->ordenesRepository->obtenerDatosPdfOrden($pkOrden);
+        $datosPdf = $this->ordenesRepository->obtenerDatosPdfOrden($pkOrden, $this->getBackendUrl());
 
         if (!$datosPdf) {
             return null;
@@ -898,14 +1007,13 @@ class OrdenesService
 
             Storage::disk('public')->put($path, $pdf->output());
 
-            $baseUrl   = config('app.url', 'http://localhost:8000');
-            $url       = $baseUrl . '/storage/' . $path;
+            $url       = $this->getBackendUrl() . '/storage/' . $path;
             $ordenInfo = $this->ordenesRepository->obtenerCorreoYFolioOrden($id_order);
 
             $mensajeData = [
                 'id_order'        => $id_order,
                 'id_users'        => $id_user,
-                'busines_mail'    => $ordenInfo->user_business_mail ?? 'admin@localhost',
+                'busines_mail'    => $ordenInfo->user_business_mail ?? $this->getMailFromAddress(),
                 'subject'         => 'Reporte de Orden Finalizada',
                 'content'         => 'Se ha generado el reporte final de la orden. Puedes descargarlo en el siguiente enlace: ' . $url,
                 'id_status_order' => 5,

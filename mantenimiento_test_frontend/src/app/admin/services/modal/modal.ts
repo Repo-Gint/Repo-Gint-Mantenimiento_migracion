@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { NavigationStart, Router } from '@angular/router';
 import { BsModalRef, BsModalService } from 'ngx-bootstrap/modal';
 
 @Injectable({
@@ -8,8 +9,15 @@ export class ModalService {
  modalStack: BsModalRef[] = [];
 
 	constructor(
-		private modalService: BsModalService
-	) { }
+		private modalService: BsModalService,
+		private router: Router
+	) {
+		this.router.events.subscribe(event => {
+			if (event instanceof NavigationStart) {
+				this.cerrarTodosLosModales();
+			}
+		});
+	}
 
 	public abrirModalConComponente(component: any, dataModal: any = null, typeModal: string = '') {
 		if (this.modalStack.length > 0) {
@@ -64,6 +72,10 @@ export class ModalService {
 	}
 
 	public cerrarTodosLosModales(): void {
+		while (this.modalStack.length > 0) {
+			const modalRef = this.modalStack.pop();
+			modalRef?.hide();
+		}
 		this.modalService.hide();
 	}
 }
