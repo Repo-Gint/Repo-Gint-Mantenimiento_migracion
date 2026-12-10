@@ -92,6 +92,7 @@ class OrdenesFlujoRepository
                 'cat_coins.coin'
             )
             ->where('cat_solution_order.id_order', $idOrder)
+            ->orderByDesc('cat_solution_order.created_at')
             ->first();
     }
 
@@ -99,7 +100,7 @@ class OrdenesFlujoRepository
     {
         return DB::table('cat_solution_order')
             ->where('id_order', $idOrder)
-            ->orderByDesc('id_solution_order')
+            ->orderByDesc('created_at')
             ->first();
     }
 
@@ -128,20 +129,23 @@ class OrdenesFlujoRepository
     public function obtenerOrdenesPendientesConfirmacion()
     {
         $subQueryUltimaSolucion = DB::table('cat_solution_order')
-            ->select('id_order', DB::raw('MAX(id_solution_order) as max_id'))
+            ->select('id_order', DB::raw('MAX(created_at) as max_fecha'))
             ->groupBy('id_order');
 
         return DB::table('tbl_orders')
             ->joinSub($subQueryUltimaSolucion, 'ult', function ($join) {
                 $join->on('ult.id_order', '=', 'tbl_orders.id_order');
             })
-            ->join('cat_solution_order', 'cat_solution_order.id_solution_order', '=', 'ult.max_id')
+            ->join('cat_solution_order', function ($join) {
+                $join->on('cat_solution_order.id_order', '=', 'ult.id_order')
+                     ->on('cat_solution_order.created_at', '=', 'ult.max_fecha');
+            })
             ->where('tbl_orders.id_status_order', 5)
             ->select(
                 'tbl_orders.id_order',
-                'cat_solution_order.id_solution_order',
                 'cat_solution_order.created_at as fecha_solucion'
             )
+            ->distinct()
             ->get();
     }
 }
