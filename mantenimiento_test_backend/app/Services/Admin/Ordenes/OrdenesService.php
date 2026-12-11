@@ -409,8 +409,9 @@ class OrdenesService
             }
         }
 
-        $ordenAnterior = $this->ordenesRepository->obtenerDetalleOrden($id);
-        $orden         = $this->normalizarCamposSegunTipoOrden($orden, $idRolUsuario);
+        $ordenAnterior        = $this->ordenesRepository->obtenerDetalleOrden($id);
+        $orden['id_employee'] = $orden['id_employee'] ?? $ordenAnterior->id_employee;
+        $orden                = $this->normalizarCamposSegunTipoOrden($orden, $idRolUsuario);
 
         DB::transaction(function () use ($id, $orden, $files) {
             $this->ordenesRepository->actualizarOrden($id, $orden);
@@ -434,6 +435,17 @@ class OrdenesService
             $ordenInfo         = $this->chatRepository->obtenerCorreoYFolioOrden($id);
             $statusModel       = $this->flujoRepository->obtenerStatusPorId((int)($ordenAnterior->id_status_order ?? 1));
             $tecnicosAsignados = $this->ordenesRepository->obtenerUsuariosAsignadosOrden($id)->toArray();
+            $folio             = $ordenInfo->folio ?? ('ORD-' . $id);
+            $fechaFormateada   = Carbon::parse($fechaNueva)->locale('es')->translatedFormat('d \d\e F \d\e Y');
+
+            $this->notificacionService->registrarBitacoraSistemaEnChat(
+                $id,
+                'Fecha Estimada de Entrega Asignada',
+                "Se ha asignado la fecha estimada de entrega para la orden preventiva {$folio}: {$fechaFormateada}.",
+                (int)($ordenAnterior->id_status_order ?? 1),
+                $ordenInfo->user_business_mail ?? null,
+                $idUser ? (int)$idUser : null
+            );
 
             if (!empty($ordenInfo->user_business_mail)) {
                 $correoData = $this->notificacionService->construirDatosNotificacionEstatus(
