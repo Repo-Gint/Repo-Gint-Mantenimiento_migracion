@@ -8,6 +8,7 @@ use App\Repositories\Admin\Ordenes\OrdenesArchivosRepository;
 use App\Repositories\Admin\Ordenes\OrdenesChatRepository;
 use App\Repositories\Admin\Ordenes\OrdenesFlujoRepository;
 use App\Repositories\Admin\Ordenes\OrdenesRepository;
+use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -228,7 +229,7 @@ class OrdenesFlujoService
         $ultimaSolucion      = $this->flujoRepository->obtenerUltimaSolucionOrden($id_order);
 
         if ($ultimaSolucion) {
-            $fechaSolucion = \Carbon\Carbon::parse($ultimaSolucion->created_at);
+            $fechaSolucion = Carbon::parse($ultimaSolucion->created_at);
 
             if ($this->flujoRepository->yaExisteRespuestaEvaluacion($id_order, $ultimaSolucion->created_at)) {
                 return view('ordenes.mensajes-respuesta', [
@@ -275,7 +276,6 @@ class OrdenesFlujoService
             ]);
         }
 
-        // Si el usuario rechaza la solución -> Estatus 7 (Rechazado)
         DB::transaction(function () use ($id_order, $ordenInfo, $folio) {
             $this->flujoRepository->cambiarStatusOrder($id_order, 7);
 
@@ -305,11 +305,12 @@ class OrdenesFlujoService
 
     public function procesarRecordatoriosYCierreAutomatico(): void
     {
-        $pendientes = $this->flujoRepository->obtenerOrdenesPendientesConfirmacion();
+        $pendientes          = $this->flujoRepository->obtenerOrdenesPendientesConfirmacion();
+        $correoMantenimiento = $this->notificacionService->getMailFromAddress();
 
         foreach ($pendientes as $item) {
             $idOrder       = (int) $item->id_order;
-            $fechaSolucion = \Carbon\Carbon::parse($item->fecha_solucion);
+            $fechaSolucion = Carbon::parse($item->fecha_solucion);
 
             if ($this->flujoRepository->yaExisteRespuestaEvaluacion($idOrder, $item->fecha_solucion)) {
                 continue;
@@ -322,21 +323,21 @@ class OrdenesFlujoService
                 continue;
             }
 
-            $folio       = $ordenInfo->folio ?? ('ORD-' . $idOrder);
-            $correoUser  = $ordenInfo->user_business_mail;
-            $idJefeArea  = $ordenInfo->id_users ?? null;
-            $baseUrl     = $this->notificacionService->getBackendUrl() . '/api/ordenes/calificar-solucion';
-            $urlAceptar  = "{$baseUrl}?id_order={$idOrder}&respuesta=aceptado";
-            $urlRechazar = "{$baseUrl}?id_order={$idOrder}&respuesta=rechazado";
+            $folio         = $ordenInfo->folio ?? ('ORD-' . $idOrder);
+            $correoUser    = $ordenInfo->user_business_mail;
+            $nombreUsuario = $ordenInfo->employee_name ?? 'Solicitante';
+            $idJefeArea    = $ordenInfo->id_users ?? null;
+            $baseUrl       = $this->notificacionService->getBackendUrl() . '/api/ordenes/calificar-solucion';
+            $urlAceptar    = "{$baseUrl}?id_order={$idOrder}&respuesta=aceptado";
+            $urlRechazar   = "{$baseUrl}?id_order={$idOrder}&respuesta=rechazado";
 
-            // 1. Cierre automático al cumplir 24 horas sin respuesta
             if ($horasTranscurridas >= 24) {
-                DB::transaction(function () use ($idOrder, $folio, $correoUser) {
+                DB::transaction(function () use ($idOrder, $folio, $correoUser, $nombreUsuario) {
                     $this->flujoRepository->cambiarStatusOrder($idOrder, 5);
                     $this->notificacionService->registrarBitacoraSistemaEnChat(
                         $idOrder,
                         'Orden Finalizada Automáticamente',
-                        "Por cuestiones de que no hubo respuesta de su parte en el plazo de 24 horas, la orden {$folio} se ha tomado automáticamente como Finalizada. Muchas gracias.",
+                        "Se tomó la orden {$folio} de {$nombreUsuario} como Finalizada automáticamente ya que no se recibió respuesta después de haber pasado 24 horas.",
                         5,
                         $correoUser
                     );
@@ -344,54 +345,49 @@ class OrdenesFlujoService
 
                 $this->notificacionService->enviarCorreoConCopias($correoUser, new OrderMessageMail([
                     'folio'     => $folio,
-                    'content'   => "Por cuestiones de que no hubo una respuesta de su parte dentro de las 24 horas posteriores a la atención, se ha tomado automáticamente como Finalizada la orden {$folio}. Muchas gracias.",
+                    'content'   => "Tu orden {$folio} se ha tomado como Finalizada automáticamente, ya que no se recibió una respuesta de tu parte después de haber pasado 24 horas. Muchas gracias.",
                     'remitente' => 'Departamento de Mantenimiento',
                     'url'       => $this->notificacionService->getFrontendUrl() . '/login'
+                ]), null, false);
+
+                $this->notificacionService->enviarCorreoConCopias($correoMantenimiento, new OrderMessageMail([
+                    'folio'     => $folio,
+                    'content'   => "Se tomó la orden {$folio} del usuario {$nombreUsuario} como Finalizada automáticamente, ya que no obtuvimos respuesta del usuario después de 24 horas.",
+                    'remitente' => 'Sistema de Mantenimiento',
+                    'url'       => $this->notificacionService->getFrontendUrl() . '/admin/ordenes/detalle/' . $idOrder
                 ]), $idJefeArea, true);
 
                 continue;
             }
 
-            // 2. Segundo recordatorio: 3 horas antes del cierre (21 horas transcurridas)
-            if ($horasTranscurridas >= 21 && !$this->flujoRepository->yaSeEnvioRecordatorio($idOrder, $item->fecha_solucion, 'Recordatorio 2 - Cierre Próximo')) {
-                $this->notificacionService->registrarBitacoraSistemaEnChat(
-                    $idOrder,
-                    'Recordatorio 2 - Cierre Próximo',
-                    "Segundo recordatorio enviado al usuario (3 horas antes del cierre automático) para confirmar la orden {$folio}.",
-                    5,
-                    $correoUser
-                );
+            $recordatorios = [
+                ['horas' => 19, 'subject' => 'Recordatorio 3 - Último Aviso de Confirmación', 'restante' => '5 horas'],
+                ['horas' => 14, 'subject' => 'Recordatorio 2 - Confirmación de Orden',        'restante' => '10 horas'],
+                ['horas' => 9,  'subject' => 'Recordatorio 1 - Confirmación de Orden',        'restante' => '15 horas'],
+            ];
 
-                $this->notificacionService->enviarCorreoConCopias($correoUser, new OrderMessageMail([
-                    'folio'        => $folio,
-                    'content'      => "Se te hace un recordatorio para que confirmes tu orden {$folio} como finalizada. Faltan menos de 3 horas antes de que se cierre automáticamente.",
-                    'remitente'    => 'Departamento de Mantenimiento',
-                    'url'          => $this->notificacionService->getFrontendUrl() . '/login',
-                    'url_aceptar'  => $urlAceptar,
-                    'url_rechazar' => $urlRechazar,
-                ]), null, false);
+            foreach ($recordatorios as $rec) {
+                if ($horasTranscurridas >= $rec['horas']) {
+                    if (!$this->flujoRepository->yaSeEnvioRecordatorio($idOrder, $item->fecha_solucion, $rec['subject'])) {
+                        $this->notificacionService->registrarBitacoraSistemaEnChat(
+                            $idOrder,
+                            $rec['subject'],
+                            "Recordatorio enviado a {$nombreUsuario} (faltan {$rec['restante']} para el cierre automático) solicitando confirmar si la orden {$folio} es aceptada o no.",
+                            5,
+                            $correoUser
+                        );
 
-                continue;
-            }
-
-            // 3. Primer recordatorio: a mitad de tiempo (12 horas transcurridas)
-            if ($horasTranscurridas >= 12 && !$this->flujoRepository->yaSeEnvioRecordatorio($idOrder, $item->fecha_solucion, 'Recordatorio 1 - Confirmación de Orden')) {
-                $this->notificacionService->registrarBitacoraSistemaEnChat(
-                    $idOrder,
-                    'Recordatorio 1 - Confirmación de Orden',
-                    "Primer recordatorio enviado al usuario (12 horas transcurridas) para confirmar la solución de la orden {$folio}.",
-                    5,
-                    $correoUser
-                );
-
-                $this->notificacionService->enviarCorreoConCopias($correoUser, new OrderMessageMail([
-                    'folio'        => $folio,
-                    'content'      => "Se te hace un recordatorio para que confirmes si estás conforme con la solución de tu orden {$folio} o reportes algún detalle antes de cumplirse las 24 horas.",
-                    'remitente'    => 'Departamento de Mantenimiento',
-                    'url'          => $this->notificacionService->getFrontendUrl() . '/login',
-                    'url_aceptar'  => $urlAceptar,
-                    'url_rechazar' => $urlRechazar,
-                ]), null, false);
+                        $this->notificacionService->enviarCorreoConCopias($correoUser, new OrderMessageMail([
+                            'folio'        => $folio,
+                            'content'      => "Se te recuerda que tienes que darnos una respuesta sobre tu orden {$folio} si es aceptada o no. En {$rec['restante']} se tomará automáticamente como Finalizada.",
+                            'remitente'    => 'Departamento de Mantenimiento',
+                            'url'          => $this->notificacionService->getFrontendUrl() . '/login',
+                            'url_aceptar'  => $urlAceptar,
+                            'url_rechazar' => $urlRechazar,
+                        ]), null, false);
+                    }
+                    break;
+                }
             }
         }
     }
