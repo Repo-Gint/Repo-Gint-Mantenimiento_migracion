@@ -1,163 +1,137 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, Input } from '@angular/core';
-import { ModalService } from '../../../../services/modal/modal';
+import { ChangeDetectorRef, Component, Input, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MessagesService } from '../../../../services/messages/messages';
 import { DepartamentosService } from '../../../../services/api/departamentos/departamentos';
+import { ModalFormularioGlobal } from '../../../../components/modal-formulario-global/modal-formulario-global';
+import { BaseFormModal } from '../../../../components/base-form-modal.ts/base-form-modal.ts';
+
 
 @Component({
   selector: 'app-registrar-departamento',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, ModalFormularioGlobal],
   standalone: true,
   templateUrl: './registrar-departamento.html',
   styleUrl: './registrar-departamento.css',
 })
-export class RegistrarDepartamento {
+export class RegistrarDepartamento extends BaseFormModal implements OnInit {
   @Input() pkDepartamento: any = null;
 
-  protected formDepartamento!: FormGroup;
-  protected submitted: boolean = false; // Bandera para activar validaciones visuales
+  protected form!: FormGroup;
+  protected etiquetasCampos: { [key: string]: string } = {
+    Departament_ES: 'Departamento (ES)',
+    Departament_EN: 'Departamento (EN)',
+    Acronym: 'Acronym (Abreviatura)'
+  };
 
-  constructor (
-    private modal: ModalService,
-    private ch: ChangeDetectorRef, 
-    private fb: FormBuilder, 
-    private messages: MessagesService, 
+  constructor(
+    private ch:            ChangeDetectorRef,
+    private fb:            FormBuilder,
+    private messages:      MessagesService,
     private departamentos: DepartamentosService
-  ) {}
+  ) {
+    super();
+  }
 
-  async ngOnInit(): Promise<any> {
+  async ngOnInit(): Promise<void> {
     this.messages.mensajeEsperar();
 
     this.crearFormDepartamentos();
 
-    if (this.pkDepartamento != null) await this.obtenerDetalleDepartamento(this.pkDepartamento); 
+    if (this.pkDepartamento != null) {
+      await this.obtenerDetalleDepartamento(this.pkDepartamento);
+    }
 
     this.messages.cerrarMensajes();
   }
 
   protected crearFormDepartamentos(): void {
-    this.formDepartamento = this.fb.group({
+    this.form = this.fb.group({
       Departament_ES: [null, [Validators.required, Validators.pattern('^[a-zA-ZáéíóúÁÉÍÓÚñÑ ]+$')]],
       Departament_EN: [null, [Validators.required, Validators.pattern('^[a-zA-ZáéíóúÁÉÍÓÚñÑ ]+$')]],
-      Acronym:        [null, [Validators.required, Validators.pattern('^[a-zA-ZáéíóúÁÉÍÓÚñÑ ]+$')]],
+      Acronym:        [null, [Validators.required, Validators.minLength(2), Validators.maxLength(5), Validators.pattern('^[a-zA-ZáéíóúÁÉÍÓÚñÑ]+$')]],
     });
   }
 
-  public async obtenerDetalleDepartamento(pkDepartamento: number): Promise<any> {
-    return this.departamentos.obtenerDetalleDepartamento(pkDepartamento).toPromise().then(
-      respuesta => {
-        const departamento = respuesta.departamento;
+  public async obtenerDetalleDepartamento(pkDepartamento: number): Promise<void> {
+    const respuesta: any = await this.departamentos.obtenerDetalleDepartamento(pkDepartamento).toPromise();
+    const departamento = respuesta.departamento;
 
-        this.formDepartamento.get('Departament_ES')?.setValue(departamento.Departament_ES);
-        this.formDepartamento.get('Departament_EN')?.setValue(departamento.Departament_EN);
-        this.formDepartamento.get('Acronym')?.setValue(departamento.Acronym);
-      }
-    );
-  }
-
-  // Método auxiliar para detectar exactamente qué campos faltan o fallan
-  private validarCamposFormulario(): boolean {
-    this.submitted = true;
-    this.formDepartamento.markAllAsTouched();
-
-    if (this.formDepartamento.invalid) {
-      let camposFaltantes: string[] = [];
-
-      if (this.formDepartamento.get('Departament_ES')?.invalid) {
-        camposFaltantes.push('• <b>Departamento (ES)</b> (Obligatorio / Solo letras)');
-      }
-      if (this.formDepartamento.get('Departament_EN')?.invalid) {
-        camposFaltantes.push('• <b>Departamento (EN)</b> (Obligatorio / Solo letras)');
-      }
-      if (this.formDepartamento.get('Acronym')?.invalid) {
-        camposFaltantes.push('• <b>Acronym (Abreviatura)</b> (Obligatorio / Solo letras)');
-      }
-
-      this.messages.mensajeGenerico(
-        `Por favor, complete o corrija los siguientes campos requeridos:<br><br>${camposFaltantes.join('<br>')}`,
-        'warning',
-        'Campos incompletos o con formato erróneo'
-      );
-      return false;
-    }
-    return true;
+    this.form.patchValue({
+      Departament_ES: departamento.Departament_ES,
+      Departament_EN: departamento.Departament_EN,
+      Acronym:        departamento.Acronym
+    });
   }
 
   protected registrarDepartamento(): void {
-    if (!this.validarCamposFormulario()) return;
-
-    this.messages.mensajeConfirmacionCustom('¿Está seguro de continuar con el registro del departamento?',
-        'question', 'Registrar departamento'
-      ).then(res => {
-        if (!res.isConfirmed) return;
-        this.messages.mensajeEsperar();
-
-        const departamento: any = this.formDepartamento.value;
-
-        this.departamentos.registrarDepartamento(departamento).toPromise().then(
-          respuesta => {
-            this.pkDepartamento = respuesta.pkDepartamento;
-            this.ch.markForCheck();
-
-            this.obtenerDetalleDepartamento(respuesta.pkDepartamento).then(() => {
-              this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
-            });
-          }, error => {
-            this.messages.mensajeGenerico('error', 'error');
-          }
-        );
-      });
-  }
-
-  protected actualizarDepartamento(): void {
-    if (!this.validarCamposFormulario()) return;
-
-    this.messages.mensajeConfirmacionCustom('¿Está seguro de continuar con la actualización del departamento?',
-        'question', 'Actualizar departamento').then(
-          res => {
-            if (!res.isConfirmed) return;
-
-            this.messages.mensajeEsperar();
-
-            const data: any = {
-              pkDepartamento: this.pkDepartamento, 
-              departamento: this.formDepartamento.value
-            };
-
-            this.departamentos.actualizarDepartamento(data).toPromise().then(
-              respuesta => {
-                this.obtenerDetalleDepartamento(this.pkDepartamento).then(() => {
-                  this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title)
-                });
-              }, error => {
-                this.messages.mensajeGenerico('error', 'error')
-              }
-            );
-          }
-        )
-  }
-
-  get cambiosForm(): boolean {
-    return this.formDepartamento.dirty;
-  }
-
-  public cerrarModal(): void {
-    if (!this.cambiosForm) {
-      this.modal.cerrarModal();
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.messages.mensajeGenerico(
+        `Por favor verifica los siguientes campos: ${this.obtenerCamposInvalidosTexto()}.`,
+        'info',
+        'Campos incompletos o incorrectos'
+      );
       return;
     }
 
     this.messages.mensajeConfirmacionCustom(
-      '¿Está seguro de cerrar sin guardar cambios?',
+      '¿Está seguro de continuar con el registro del departamento?',
       'question',
-      'Cancelar registro'
-    ).then(
-      res => {
-        if (!res.isConfirmed) return;
+      'Registrar departamento'
+    ).then(res => {
+      if (!res.isConfirmed) return;
+      this.messages.mensajeEsperar();
 
-        this.modal.cerrarModal();
-      }
-    )
+      this.departamentos.registrarDepartamento(this.form.value).toPromise().then(
+        respuesta => {
+          this.pkDepartamento = respuesta.pkDepartamento;
+          this.form.markAsPristine();
+          this.ch.markForCheck();
+
+          this.obtenerDetalleDepartamento(respuesta.pkDepartamento).then(() => {
+            this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
+          });
+        },
+        () => this.messages.mensajeGenerico('Error al registrar el departamento', 'error')
+      );
+    });
+  }
+
+  protected actualizarDepartamento(): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.messages.mensajeGenerico(
+        `Por favor verifica los siguientes campos: ${this.obtenerCamposInvalidosTexto()}.`,
+        'info',
+        'Campos incompletos o incorrectos'
+      );
+      return;
+    }
+
+    this.messages.mensajeConfirmacionCustom(
+      '¿Está seguro de continuar con la actualización del departamento?',
+      'question',
+      'Actualizar departamento'
+    ).then(res => {
+      if (!res.isConfirmed) return;
+
+      this.messages.mensajeEsperar();
+
+      const data = {
+        pkDepartamento: this.pkDepartamento,
+        departamento: this.form.value
+      };
+
+      this.departamentos.actualizarDepartamento(data).toPromise().then(
+        respuesta => {
+          this.form.markAsPristine();
+          this.obtenerDetalleDepartamento(this.pkDepartamento).then(() => {
+            this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
+          });
+        },
+        () => this.messages.mensajeGenerico('Error al actualizar el departamento', 'error')
+      );
+    });
   }
 }

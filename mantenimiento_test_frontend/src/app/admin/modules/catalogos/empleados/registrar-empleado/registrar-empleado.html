@@ -1,83 +1,106 @@
-<div class="modal-body dashboard p-4">
-    <!-- Header Corporativo Estilo MES/SCADA -->
-    <div class="d-flex align-items-center mb-4 pb-3 border-bottom">
-        <div class="bg-primary bg-opacity-10 text-primary p-3 rounded-3 me-3 fs-4">
-            <i class="bi bi-person-badge"></i>
-        </div>
-        <div>
-            <div class="text-uppercase text-muted fw-bold small tracking-wider">
-                MÓDULO DE EMPLEADO
-            </div>
-            <h4 class="fw-bold text-dark mb-1">
-                {{ pkEmpleado == null || pkEmpleado === 0 ? 'Registrar' : 'Actualizar' }} empleado
-            </h4>
-            <p class="text-muted small mb-0">
-                Configuración de datos nominales y asignación de departamento.
-            </p>
-        </div>
-    </div>
+<app-modal-formulario-global
+    tituloEntidad="empleado"
+    moduloPadre="Catálogos / Empleados"
+    icono="bi-person-badge-fill"
+    [pkRegistro]="pkValido"
+    [formGroup]="form"
+    (registrar)="registrarEmpleado()"
+    (actualizar)="actualizarEmpleado()">
 
-    <form [formGroup]="formEmpleado" class="row g-3" autocomplete="off">
-
+    <form formulario [formGroup]="form" class="row g-4" autocomplete="off">
+        <!-- Selector 3D Global de Departamento -->
         <div class="col-lg-6">
-            <label for="id_departament" class="form-label fw-bold text-dark small">Departamento: <span class="text-danger">*</span></label>
-            <div class="input-group input-group-sm">
-                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-building"></i></span>
-                <select id="id_departament" class="form-select form-select-sm border-start-0 shadow-none" formControlName="id_departament">
-                    <option [ngValue]="''">Selecciona un departamento</option>
-                    <option *ngFor="let depto of listadepartamento" [ngValue]="depto.id_departaments">
-                        {{ depto.Departament_ES }}
-                    </option>
-                </select>
+            <app-selector-flip-global label="Departamento *" icono="bi-building-fill" [opciones]="listadepartamento" campoValor="id_departaments" campoTexto="Departament_ES"
+                [invalido]="campoEsInvalido('id_departament')" [valido]="campoEsValido('id_departament')" formControlName="id_departament">
+            </app-selector-flip-global>
+            <div *ngIf="campoEsInvalido('id_departament')" class="text-danger fs-xxs mt-1 fw-semibold d-flex align-items-center gap-1 animate-fade-in">
+                <i class="bi bi-x-circle-fill"></i>
+                <span>{{ obtenerMensajeError('id_departament') }}</span>
             </div>
         </div>
 
+        <!-- Abreviatura / Slug -->
         <div class="col-lg-6">
-            <label for="slug" class="form-label fw-bold text-dark small">Abreviatura: <span class="text-danger">*</span></label>
-            <div class="input-group input-group-sm">
-                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-hdd-network"></i></span>
-                <input id="slug" type="text" class="form-control form-control-sm border-start-0 shadow-none" placeholder="Identificador nominal" formControlName="slug">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="slug" class="form-label fw-bold text-dark fs-7 mb-0">Abreviatura (Slug):</label>
+                <span class="badge badge-req fs-xxs fw-bold px-2 py-1 rounded">REQUERIDO</span>
+            </div>
+            <div class="input-group input-group-custom" [class.is-invalid-group]="campoEsInvalido('slug')" [class.is-valid-group]="campoEsValido('slug')">
+                <span class="input-group-text bg-white border-end-0 ps-3">
+                    <i class="bi bi-hdd-network fs-6"></i>
+                </span>
+                <input id="slug" type="text" class="form-control border-start-0 ps-2 shadow-none" placeholder="Identificador nominal" formControlName="slug">
+                <span class="input-group-text bg-white border-start-0 pe-3" *ngIf="campoEsInvalido('slug')">
+                    <i class="bi bi-exclamation-circle-fill text-danger fs-6 animate-pulse"></i>
+                </span>
+                <span class="input-group-text bg-white border-start-0 pe-3" *ngIf="campoEsValido('slug')">
+                    <i class="bi bi-check-circle-fill text-success fs-6 animate-check-pop"></i>
+                </span>
+            </div>
+            <div *ngIf="campoEsInvalido('slug')" class="text-danger fs-xxs mt-1 fw-semibold d-flex align-items-center gap-1 animate-fade-in">
+                <i class="bi bi-x-circle-fill"></i>
+                <span>{{ obtenerMensajeError('slug') }}</span>
             </div>
         </div>
 
+        <!-- Nombre -->
         <div class="col-lg-4">
-            <label for="name" class="form-label fw-bold text-dark small">Nombre: <span class="text-danger">*</span></label>
-            <div class="input-group input-group-sm">
-                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-tag"></i></span>
-                <input id="name" type="text" class="form-control form-control-sm border-start-0 shadow-none" placeholder="Escribe el nombre" formControlName="name">
+            <label for="name" class="form-label fw-bold text-dark fs-7 mb-1">Nombre: <span class="text-danger">*</span></label>
+            <div class="input-group input-group-custom"
+                 [class.is-invalid-group]="campoEsInvalido('name')"
+                 [class.is-valid-group]="campoEsValido('name')">
+                <span class="input-group-text bg-white border-end-0 ps-3">
+                    <i class="bi bi-person fs-6"></i>
+                </span>
+                <input id="name" type="text" class="form-control border-start-0 ps-2 shadow-none"
+                       placeholder="Escribe el nombre" formControlName="name">
+                <span class="input-group-text bg-white border-start-0 pe-3" *ngIf="campoEsValido('name')">
+                    <i class="bi bi-check-circle-fill text-success fs-6 animate-check-pop"></i>
+                </span>
+            </div>
+            <div *ngIf="campoEsInvalido('name')" class="text-danger fs-xxs mt-1 fw-semibold">
+                {{ obtenerMensajeError('name') }}
             </div>
         </div>
 
+        <!-- Apellido Paterno -->
         <div class="col-lg-4">
-            <label for="paternal" class="form-label fw-bold text-dark small">Apellido Paterno: <span class="text-danger">*</span></label>
-            <div class="input-group input-group-sm">
-                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-box"></i></span>
-                <input id="paternal" type="text" class="form-control form-control-sm border-start-0 shadow-none" placeholder="Escribe el apellido paterno" formControlName="paternal">
+            <label for="paternal" class="form-label fw-bold text-dark fs-7 mb-1">Apellido Paterno: <span class="text-danger">*</span></label>
+            <div class="input-group input-group-custom"
+                 [class.is-invalid-group]="campoEsInvalido('paternal')"
+                 [class.is-valid-group]="campoEsValido('paternal')">
+                <span class="input-group-text bg-white border-end-0 ps-3">
+                    <i class="bi bi-person-lines-fill fs-6"></i>
+                </span>
+                <input id="paternal" type="text" class="form-control border-start-0 ps-2 shadow-none"
+                       placeholder="Apellido paterno" formControlName="paternal">
+                <span class="input-group-text bg-white border-start-0 pe-3" *ngIf="campoEsValido('paternal')">
+                    <i class="bi bi-check-circle-fill text-success fs-6 animate-check-pop"></i>
+                </span>
+            </div>
+            <div *ngIf="campoEsInvalido('paternal')" class="text-danger fs-xxs mt-1 fw-semibold">
+                {{ obtenerMensajeError('paternal') }}
             </div>
         </div>
 
+        <!-- Apellido Materno -->
         <div class="col-lg-4">
-            <label for="maternal" class="form-label fw-bold text-dark small">Apellido Materno: <span class="text-danger">*</span></label>
-            <div class="input-group input-group-sm">
-                <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-calendar-event"></i></span>
-                <input id="maternal" type="text" class="form-control form-control-sm border-start-0 shadow-none" placeholder="Escribe el apellido materno" formControlName="maternal">
+            <label for="maternal" class="form-label fw-bold text-dark fs-7 mb-1">Apellido Materno: <span class="text-danger">*</span></label>
+            <div class="input-group input-group-custom"
+                 [class.is-invalid-group]="campoEsInvalido('maternal')"
+                 [class.is-valid-group]="campoEsValido('maternal')">
+                <span class="input-group-text bg-white border-end-0 ps-3">
+                    <i class="bi bi-person-lines-fill fs-6"></i>
+                </span>
+                <input id="maternal" type="text" class="form-control border-start-0 ps-2 shadow-none"
+                       placeholder="Apellido materno" formControlName="maternal">
+                <span class="input-group-text bg-white border-start-0 pe-3" *ngIf="campoEsValido('maternal')">
+                    <i class="bi bi-check-circle-fill text-success fs-6 animate-check-pop"></i>
+                </span>
+            </div>
+            <div *ngIf="campoEsInvalido('maternal')" class="text-danger fs-xxs mt-1 fw-semibold">
+                {{ obtenerMensajeError('maternal') }}
             </div>
         </div>
-
     </form>
-</div>
-
-<div class="modal-footer bg-light px-4 py-3 d-flex justify-content-between align-items-center">
-    <span class="text-muted small">Campos marcados con <span class="text-danger">*</span> son obligatorios</span>
-    <div class="d-flex gap-2">
-        <button class="btn btn-sm btn-outline-secondary px-3 transition-all hover-scale" (click)="cerrarModal()">
-            {{ cambiosForm || (pkEmpleado != null && pkEmpleado !== 0) ? 'Cancelar' : 'Cerrar' }}
-        </button>
-        <button *ngIf="pkEmpleado == null || pkEmpleado === 0" class="btn btn-sm btn-primary px-4 fw-medium shadow-sm transition-all hover-scale d-flex align-items-center gap-1" (click)="registrarEmpleado()">
-            <i class="bi bi-check-lg"></i> Registrar empleado
-        </button> 
-        <button *ngIf="pkEmpleado != null && pkEmpleado !== 0" class="btn btn-sm btn-warning px-4 fw-medium shadow-sm text-dark transition-all hover-scale d-flex align-items-center gap-1" (click)="actualizarEmpleado()">
-            <i class="bi bi-arrow-repeat"></i> Actualizar empleado
-        </button>
-    </div>
-</div>
+</app-modal-formulario-global>

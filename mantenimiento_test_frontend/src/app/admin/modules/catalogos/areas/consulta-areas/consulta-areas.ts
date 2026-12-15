@@ -1,32 +1,30 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, HostListener, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectorRef, Component, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AreasService } from '../../../../services/api/areas/areas';
 import { ModalService } from '../../../../services/modal/modal';
 import { RegistrarArea } from '../registrar-area/registrar-area';
 import { MessagesService } from '../../../../services/messages/messages';
+// Ajusta la ruta si tabla-catalogo-global está en otra subcarpeta de components
+import { Paginacion, TablaCatalogoGlobal } from '../../../../components/tabla-catalogo-global/tabla-catalogo-global';
 
 @Component({
     selector: 'app-consulta-areas',
-    imports: [CommonModule, FormsModule],
+    imports: [CommonModule, FormsModule, TablaCatalogoGlobal],
     standalone: true,
     templateUrl: './consulta-areas.html',
     styleUrl: './consulta-areas.css',
 })
-export class ConsultaAreas implements OnInit, OnDestroy {
-    protected datosTabla: any = [];
-    protected datosFiltrados: any = [];
-    protected datosPaginados: any = [];
+export class ConsultaAreas {
+    @ViewChild(TablaCatalogoGlobal) tablaGlobal!: TablaCatalogoGlobal;
 
-    protected textoBusqueda: string = '';
+    protected datosTabla: any[] = [];
+    protected datosPaginados: any[] = [];
+    protected paginadorAreas: any = null;
+
     protected filtroEstado: string = 'todos';
-    private intervalo: any;
-
-    // Paginación
-    public paginaActual: number = 1;
-    public elementosPorPagina: number = 5;
-    public totalPaginas: number = 1;
-    public paginas: number[] = [];
+    private ultimaPaginacion: Paginacion = { page: 1, perPage: 5, search: '' };
+    private cargaInicialCompleta: boolean = false;
 
     constructor(
         private modal: ModalService,
@@ -35,51 +33,44 @@ export class ConsultaAreas implements OnInit, OnDestroy {
         private ch: ChangeDetectorRef
     ) { }
 
-    async ngOnInit(): Promise<any> {
-        this.messages.mensajeEsperar();
-        await this.obtenerListaAreas();
-        this.repetitiveInstruction();
-        this.messages.cerrarMensajes();
-    }
+    // Este método lo dispara automáticamente <app-tabla-catalogo-global> al iniciar, buscar, paginar o refrescar
+    public async onConsultar(evento: { paginacion: Paginacion; mostrarLoader: boolean }): Promise<void> {
+        this.ultimaPaginacion = evento.paginacion;
 
-    @HostListener('window:keydown', ['$event'])
-    handleKeyboardEvent(event: KeyboardEvent) {
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-            event.preventDefault();
-            const inputSearch = document.getElementById('inputBusquedaGlobal') as HTMLInputElement;
-            if (inputSearch) inputSearch.focus();
+        if (evento.mostrarLoader && !this.cargaInicialCompleta) {
+            this.messages.mensajeEsperar();
         }
-    }
 
-    public repetitiveInstruction(): void {
-        this.intervalo = setInterval(() => {
-            this.obtenerListaAreas(false);
-        }, 10000);
-    }
-
-    public async obtenerListaAreas(mostrarLoader: boolean = true): Promise<any> {
-        return this.areas.obtenerListaAreas().toPromise().then(
-            respuesta => {
-                this.datosTabla = respuesta.areas || [];
-                this.aplicarFiltros();
-                this.ch.markForCheck();
-            },
-            error => {
-                if (mostrarLoader) this.messages.mensajeGenerico('Error al obtener información de Áreas', 'error');
+        try {
+            const respuesta: any = await this.areas.obtenerListaAreas().toPromise();
+            this.datosTabla = respuesta.areas || [];
+            this.procesarYEmpaquetarDatos();
+        } catch (error) {
+            if (evento.mostrarLoader) {
+                this.messages.mensajeGenerico('Error al obtener información de Áreas', 'error');
             }
-        );
+        } finally {
+            if (evento.mostrarLoader && !this.cargaInicialCompleta) {
+                this.cargaInicialCompleta = true;
+                this.messages.cerrarMensajes();
+            }
+            this.ch.markForCheck();
+        }
     }
 
     public setFiltroEstado(nuevoEstado: string): void {
         this.filtroEstado = nuevoEstado;
-        this.aplicarFiltros();
+        this.ultimaPaginacion.page = 1;
+        this.procesarYEmpaquetarDatos();
     }
 
-    public aplicarFiltros(): void {
-        let resultado = this.datosTabla;
+    // Filtra en cliente y construye el objeto paginador que espera <app-tabla-catalogo-global>
+    private procesarYEmpaquetarDatos(): void {
+        let resultado = [...this.datosTabla];
 
-        if (this.textoBusqueda.trim() !== '') {
-            const query = this.textoBusqueda.toLowerCase();
+        // 1. Filtro de texto proveniente del BuscadorGlobal interno
+        const query = this.ultimaPaginacion.search?.toLowerCase().trim() || '';
+        if (query !== '') {
             resultado = resultado.filter((item: any) =>
                 item.area?.toLowerCase().includes(query) ||
                 item.acronym?.toLowerCase().includes(query) ||
@@ -87,6 +78,7 @@ export class ConsultaAreas implements OnInit, OnDestroy {
             );
         }
 
+        // 2. Filtro de estado (Todos / Activos / Inactivos)
         if (this.filtroEstado === 'activos') {
             resultado = resultado.filter((item: any) =>
                 Number(item.active) === 1 || item.active === true || String(item.estado).toLowerCase() === 'activo'
@@ -97,66 +89,55 @@ export class ConsultaAreas implements OnInit, OnDestroy {
             );
         }
 
-        this.datosFiltrados = resultado;
-        this.paginaActual = 1;
-        this.actualizarPaginacion();
-    }
+        // 3. Cálculo de paginación compatible con el formato Laravel de TablaCatalogoGlobal
+        const total = resultado.length;
+        const perPage = this.ultimaPaginacion.perPage || 5;
+        const lastPage = Math.ceil(total / perPage) || 1;
+        const currentPage = Math.min(this.ultimaPaginacion.page, lastPage);
 
-    public actualizarPaginacion(): void {
-        this.totalPaginas = Math.ceil(this.datosFiltrados.length / this.elementosPorPagina) || 1;
-        this.paginas = Array.from({ length: this.totalPaginas }, (_, i) => i + 1);
+        const inicio = (currentPage - 1) * perPage;
+        const fin = inicio + perPage;
 
-        const inicio = (this.paginaActual - 1) * this.elementosPorPagina;
-        const fin = inicio + this.elementosPorPagina;
-        this.datosPaginados = this.datosFiltrados.slice(inicio, fin);
-    }
-
-    public cambiarPagina(pagina: number): void {
-        if (pagina >= 1 && pagina <= this.totalPaginas && pagina !== this.paginaActual) {
-            this.messages.mensajeEsperar();
-            this.paginaActual = pagina;
-            this.actualizarPaginacion();
-
-            setTimeout(() => {
-                this.messages.cerrarMensajes();
-                this.ch.markForCheck();
-            }, 250);
-        }
+        this.paginadorAreas = {
+            data: resultado.slice(inicio, fin),
+            current_page: currentPage,
+            last_page: lastPage,
+            total: total
+        };
     }
 
     protected cambiarStatus(area: any): void {
         const estaActivo = Number(area.active) === 1 || area.active === true || String(area.estado).toLowerCase() === 'activo';
         const accion = estaActivo ? 'inactivar' : 'activar';
-        const titulo = estaActivo ? 'Inactivar area' : 'Activar area';
+        const titulo = estaActivo ? 'Inactivar área' : 'Activar área';
 
-        this.messages.mensajeConfirmacionCustom(`¿Está seguro de ${accion} el area?`, 'question', titulo
+        this.messages.mensajeConfirmacionCustom(
+            `¿Está seguro de ${accion} el área?`,
+            'question',
+            titulo
         ).then(res => {
             if (!res.isConfirmed) return;
 
             this.messages.mensajeEsperar();
-            this.areas.cambiarStatusArea(area.id_area).subscribe(
-                (respuesta) => {
+            this.areas.cambiarStatusArea(area.id_area).subscribe({
+                next: (respuesta) => {
                     area.active = estaActivo ? 0 : 1;
-                    this.obtenerListaAreas(false).then(() => {
-                        this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
-                    });
+                    this.tablaGlobal?.refrescar();
+                    this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
                 },
-                (error) => {
+                error: () => {
                     this.messages.mensajeGenerico(
-                        'Error al cambiar el estado del área', 'error', 'Error'
+                        'Error al cambiar el estado del área',
+                        'error',
+                        'Error'
                     );
                 }
-            );
+            });
         });
     }
 
     public abrirModalRegistrarArea(pkArea: number): void {
         const data: any = { pkArea: pkArea };
-
         this.modal.abrirModalConComponente(RegistrarArea, data, 'md-modal');
-    }
-
-    ngOnDestroy(): void {
-        clearInterval(this.intervalo);
     }
 }

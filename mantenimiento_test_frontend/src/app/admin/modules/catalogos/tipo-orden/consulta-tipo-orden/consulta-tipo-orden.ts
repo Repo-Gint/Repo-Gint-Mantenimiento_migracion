@@ -1,161 +1,128 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, HostListener, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectorRef, Component, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ModalService } from '../../../../services/modal/modal';
 import { MessagesService } from '../../../../services/messages/messages';
 import { TipoOrdenService } from '../../../../services/api/tipoOrden/tipo-orden';
 import { RegistrarTipoOrden } from '../registrar-tipo-orden/registrar-tipo-orden';
+import { Paginacion, TablaCatalogoGlobal } from '../../../../components/tabla-catalogo-global/tabla-catalogo-global';
 
 @Component({
   selector: 'app-consulta-tipo-orden',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TablaCatalogoGlobal],
   standalone: true,
   templateUrl: './consulta-tipo-orden.html',
   styleUrl: './consulta-tipo-orden.css',
 })
-export class ConsultaTipoOrden implements OnInit, OnDestroy {
-  protected datosTabla: any = [];
-  protected datosFiltrados: any = [];
-  protected datosPaginados: any = [];
+export class ConsultaTipoOrden {
+  @ViewChild(TablaCatalogoGlobal) tablaGlobal!: TablaCatalogoGlobal;
 
-  protected textoBusqueda: string = '';
+  protected datosTabla: any[] = [];
+  protected datosPaginados: any[] = [];
+  protected paginadorTipoOrden: any = null;
+
   protected filtroEstado: string = 'todos';
-  private intervalo: any;
-
-  // Paginación
-  public paginaActual: number = 1;
-  public elementosPorPagina: number = 5;
-  public totalPaginas: number = 1;
-  public paginas: number[] = [];
+  private ultimaPaginacion: Paginacion = { page: 1, perPage: 5, search: '' };
+  private cargaInicialCompleta: boolean = false;
 
   constructor(
     private modal: ModalService,
     private ch: ChangeDetectorRef,
     private messages: MessagesService,
     private tipoOrdenes: TipoOrdenService
-  ) { }
+  ) {}
 
-  async ngOnInit(): Promise<any> {
-    this.messages.mensajeEsperar();
-    await this.obtenerListaTipoOrden();
-    this.repetitiveInstruction();
-    this.messages.cerrarMensajes();
-  }
+  public async onConsultar(evento: { paginacion: Paginacion; mostrarLoader: boolean }): Promise<void> {
+    this.ultimaPaginacion = evento.paginacion;
 
-  @HostListener('window:keydown', ['$event'])
-  handleKeyboardEvent(event: KeyboardEvent) {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-      event.preventDefault();
-      const inputSearch = document.getElementById('inputBusquedaGlobal') as HTMLInputElement;
-      if (inputSearch) inputSearch.focus();
+    if (evento.mostrarLoader && !this.cargaInicialCompleta) {
+      this.messages.mensajeEsperar();
     }
-  }
 
-  private repetitiveInstruction(): void {
-    this.intervalo = setInterval(() => {
-      this.obtenerListaTipoOrden(false);
-    }, 10000);
-  }
+    try {
+      const respuesta: any = await this.tipoOrdenes.obtenerListaTipoOrden().toPromise();
+      this.datosTabla = (respuesta.tipoOrdenes || []).map((item: any) => ({
+        ...item,
+        activo: item.activo === true || item.activo === 1 || String(item.estado).toLowerCase() === 'activo'
+      }));
 
-  public async obtenerListaTipoOrden(mostrarLoader: boolean = true): Promise<any> {
-    return this.tipoOrdenes.obtenerListaTipoOrden().toPromise().then(
-      respuesta => {
-        this.datosTabla = respuesta.tipoOrdenes || [];
-        this.aplicarFiltros();
-        this.ch.markForCheck();
-      },
-      error => {
-        if (mostrarLoader) this.messages.mensajeGenerico('Error al obtener información', 'error');
+      this.procesarYEmpaquetarDatos();
+    } catch (error) {
+      this.datosTabla = [];
+      if (evento.mostrarLoader) {
+        this.messages.mensajeGenerico('Error al obtener información de Tipos de Orden', 'error');
       }
-    );
+    } finally {
+      if (evento.mostrarLoader && !this.cargaInicialCompleta) {
+        this.cargaInicialCompleta = true;
+        this.messages.cerrarMensajes();
+      }
+      this.ch.markForCheck();
+    }
   }
 
   public setFiltroEstado(nuevoEstado: string): void {
     this.filtroEstado = nuevoEstado;
-    this.aplicarFiltros();
+    this.ultimaPaginacion.page = 1;
+    this.procesarYEmpaquetarDatos();
   }
 
-  public aplicarFiltros(): void {
-    let resultado = this.datosTabla;
+  private procesarYEmpaquetarDatos(): void {
+    const query = (this.ultimaPaginacion.search || '').toLowerCase().trim();
 
-    if (this.textoBusqueda.trim() !== '') {
-      const query = this.textoBusqueda.toLowerCase();
-      resultado = resultado.filter((item: any) => 
+    const resultado = this.datosTabla.filter((item: any) => {
+      const cumpleBusqueda = !query ||
         item.type_orders?.toLowerCase().includes(query) ||
-        item.color?.toLowerCase().includes(query)
-      );
-    }
+        item.color?.toLowerCase().includes(query);
 
-    if (this.filtroEstado === 'activos') {
-      resultado = resultado.filter((item: any) => 
-        item.activo === true || item.activo === 1 || String(item.estado).toLowerCase() === 'activo'
-      );
-    } else if (this.filtroEstado === 'inactivos') {
-      resultado = resultado.filter((item: any) => 
-        item.activo === false || item.activo === 0 || String(item.estado).toLowerCase() === 'inactivo'
-      );
-    }
+      const cumpleEstatus =
+        this.filtroEstado === 'todos' ||
+        (this.filtroEstado === 'activos' && item.activo) ||
+        (this.filtroEstado === 'inactivos' && !item.activo);
 
-    this.datosFiltrados = resultado;
-    this.paginaActual = 1;
-    this.actualizarPaginacion();
-  }
+      return cumpleBusqueda && cumpleEstatus;
+    });
 
-  public actualizarPaginacion(): void {
-    this.totalPaginas = Math.ceil(this.datosFiltrados.length / this.elementosPorPagina) || 1;
-    this.paginas = Array.from({ length: this.totalPaginas }, (_, i) => i + 1);
-    
-    const inicio = (this.paginaActual - 1) * this.elementosPorPagina;
-    const fin = inicio + this.elementosPorPagina;
-    this.datosPaginados = this.datosFiltrados.slice(inicio, fin);
-  }
+    const total = resultado.length;
+    const perPage = this.ultimaPaginacion.perPage || 5;
+    const lastPage = Math.ceil(total / perPage) || 1;
+    const currentPage = Math.min(this.ultimaPaginacion.page, lastPage);
 
-  public cambiarPagina(pagina: number): void {
-    if (pagina >= 1 && pagina <= this.totalPaginas && pagina !== this.paginaActual) {
-      this.messages.mensajeEsperar();
-      this.paginaActual = pagina;
-      this.actualizarPaginacion();
-      
-      setTimeout(() => {
-        this.messages.cerrarMensajes();
-        this.ch.markForCheck();
-      }, 250);
-    }
+    const inicio = (currentPage - 1) * perPage;
+    const fin = inicio + perPage;
+
+    this.paginadorTipoOrden = {
+      data: resultado.slice(inicio, fin),
+      current_page: currentPage,
+      last_page: lastPage,
+      total: total
+    };
   }
 
   public cambiarStatus(tipoOrden: any): void {
-    const esActivo = tipoOrden.activo === true || tipoOrden.activo === 1 || String(tipoOrden.estado).toLowerCase() === 'activo';
-
     this.messages.mensajeConfirmacionCustom(
-      `¿Está seguro de ${esActivo ? 'inactivar' : 'activar'} el tipo de orden?`,
+      `¿Está seguro de ${tipoOrden.activo ? 'inactivar' : 'activar'} el tipo de orden?`,
       'question',
-      `${esActivo ? 'Inactivar' : 'Activar'} tipo de orden`
+      `${tipoOrden.activo ? 'Inactivar' : 'Activar'} tipo de orden`
     ).then(res => {
       if (!res.isConfirmed) return;
 
       this.messages.mensajeEsperar();
 
-      this.tipoOrdenes.cambiarStatusTipoOrden(tipoOrden.id_type_orders).subscribe(
-        respuesta => {
-          this.obtenerListaTipoOrden(false).then(() => {
-            this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
-          });
-        }, error => {
-          this.messages.mensajeGenerico('error', 'error');
+      this.tipoOrdenes.cambiarStatusTipoOrden(tipoOrden.id_type_orders).subscribe({
+        next: (respuesta) => {
+          this.tablaGlobal?.refrescar();
+          this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
+        },
+        error: () => {
+          this.messages.mensajeGenerico('Error al cambiar el estado del tipo de orden', 'error');
         }
-      );
+      });
     });
   }
 
-  public abrirModalRegistrotipoMantenimiento(pktipoOrden: number): void {
-    const data: any = {
-      pktipoOrden: pktipoOrden
-    };
-
+  public abrirModalRegistroTipoOrden(pktipoOrden: number): void {
+    const data: any = { pktipoOrden };
     this.modal.abrirModalConComponente(RegistrarTipoOrden, data, 'md-modal');
-  }
-
-  ngOnDestroy(): void {
-    clearInterval(this.intervalo);
   }
 }

@@ -1,32 +1,47 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, Input, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ModalService } from '../../../../services/modal/modal';
 import { MessagesService } from '../../../../services/messages/messages';
 import { EmpleadosService } from '../../../../services/api/empleados/empleados';
 import { DepartamentosService } from '../../../../services/api/departamentos/departamentos';
+import { ModalFormularioGlobal } from '../../../../components/modal-formulario-global/modal-formulario-global';
+import { SelectorFlipGlobal } from '../../../../components/selector-flip-global/selector-flip-global';
+import { BaseFormModal } from '../../../../components/base-form-modal.ts/base-form-modal.ts';
+
 
 @Component({
   selector: 'app-registrar-empleado',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, ModalFormularioGlobal, SelectorFlipGlobal],
   standalone: true,
   templateUrl: './registrar-empleado.html',
   styleUrl: './registrar-empleado.css',
 })
-export class RegistrarEmpleado implements OnInit {
+export class RegistrarEmpleado extends BaseFormModal implements OnInit {
   @Input() pkEmpleado: any = null;
 
-  protected formEmpleado!: FormGroup;
+  protected form!: FormGroup;
   protected listadepartamento: any[] = [];
+  protected etiquetasCampos: { [key: string]: string } = {
+    id_departament: 'Departamento',
+    slug: 'Abreviatura',
+    name: 'Nombre',
+    paternal: 'Apellido Paterno',
+    maternal: 'Apellido Materno'
+  };
 
   constructor(
-    private modal:         ModalService,
     private messages:      MessagesService,
     private ch:            ChangeDetectorRef,
     private fb:            FormBuilder,
     private empleados:     EmpleadosService,
-    private departamentos: DepartamentosService     
-  ) {}
+    private departamentos: DepartamentosService
+  ) {
+    super();
+  }
+
+  get pkValido(): any {
+    return (this.pkEmpleado != null && this.pkEmpleado !== 0) ? this.pkEmpleado : null;
+  }
 
   async ngOnInit(): Promise<void> {
     this.messages.mensajeEsperar();
@@ -34,58 +49,54 @@ export class RegistrarEmpleado implements OnInit {
     this.crearFormEmpleados();
     await this.obtenerListaDepartamento();
 
-    if (this.pkEmpleado != null && this.pkEmpleado !== 0) {
-      await this.obtenerDetalleEmpleado(this.pkEmpleado);
+    if (this.pkValido !== null) {
+      await this.obtenerDetalleEmpleado(this.pkValido);
     }
 
     this.messages.cerrarMensajes();
   }
-  
+
   protected crearFormEmpleados(): void {
-    this.formEmpleado = this.fb.group({
-      id_departament:  ['',   [Validators.required]],
-      slug:            [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s.-_]+$')]],
-      name:            [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s.-]+$')]],
-      paternal:        [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s.-]+$')]],
-      maternal:        [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s.-]+$')]],
+    this.form = this.fb.group({
+      id_departament: ['',   [Validators.required]],
+      slug:           [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s.-_]+$')]],
+      name:           [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s.-]+$')]],
+      paternal:       [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s.-]+$')]],
+      maternal:       [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s.-]+$')]],
     });
   }
 
   public async obtenerDetalleEmpleado(pkEmpleado: number): Promise<void> {
-    return this.empleados.obtenerDetalleEmpleado(pkEmpleado).toPromise().then(
-      respuesta => {
-        const raw = respuesta.empleado ?? respuesta.empleados;
-        const empleado = Array.isArray(raw) ? raw[0] : raw;
+    const respuesta: any = await this.empleados.obtenerDetalleEmpleado(pkEmpleado).toPromise();
+    const raw = respuesta.empleado ?? respuesta.empleados;
+    const empleado = Array.isArray(raw) ? raw[0] : raw;
 
-        if (!empleado) return;
+    if (!empleado) return;
 
-        this.formEmpleado.get('id_departament')?.setValue(empleado.id_departament);
-        this.formEmpleado.get('slug')?.setValue(empleado.slug);
-        this.formEmpleado.get('name')?.setValue(empleado.name);
-        this.formEmpleado.get('paternal')?.setValue(empleado.paternal);
-        this.formEmpleado.get('maternal')?.setValue(empleado.maternal);
+    this.form.patchValue({
+      id_departament: empleado.id_departament,
+      slug:           empleado.slug,
+      name:           empleado.name,
+      paternal:       empleado.paternal,
+      maternal:       empleado.maternal
+    });
 
-        this.ch.detectChanges();
-      }
-    );
+    this.ch.detectChanges();
   }
 
   public async obtenerListaDepartamento(): Promise<void> {
-    return this.departamentos.obtenerListaDepartamentos().toPromise().then(
-      respuesta => {
-        this.listadepartamento = respuesta.departaments || [];
-        this.ch.detectChanges();
-      }
-    );
+    const respuesta: any = await this.departamentos.obtenerListaDepartamentos().toPromise();
+    this.listadepartamento = respuesta.departaments || [];
+    this.ch.detectChanges();
   }
 
   protected registrarEmpleado(): void {
-    if (this.formEmpleado.invalid) {
-      this.formEmpleado.markAllAsTouched();
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
       this.messages.mensajeGenerico(
-        'Aún hay campos vacíos o que no cumplen con la estructura correcta.',
+        `Por favor verifica los siguientes campos: ${this.obtenerCamposInvalidosTexto()}.`,
         'info',
-        'Los campos requeridos están marcados con un *'
+        'Campos incompletos o incorrectos'
       );
       return;
     }
@@ -98,30 +109,28 @@ export class RegistrarEmpleado implements OnInit {
       if (!res.isConfirmed) return;
       this.messages.mensajeEsperar();
 
-      const empleado: any = this.formEmpleado.value;
-
-      this.empleados.registrarEmpleado(empleado).toPromise().then(
+      this.empleados.registrarEmpleado(this.form.value).toPromise().then(
         respuesta => {
           this.pkEmpleado = respuesta.pkEmpleado;
+          this.form.markAsPristine();
           this.ch.detectChanges();
 
           this.obtenerDetalleEmpleado(respuesta.pkEmpleado).then(() => {
             this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
           });
-        }, error => {
-          this.messages.mensajeGenerico('error', 'error');
-        }
+        },
+        () => this.messages.mensajeGenerico('Error al registrar el empleado', 'error')
       );
     });
   }
 
   protected actualizarEmpleado(): void {
-    if (this.formEmpleado.invalid) {
-      this.formEmpleado.markAllAsTouched();
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
       this.messages.mensajeGenerico(
-        'Aún hay campos vacíos o que no cumplen con la estructura correcta.',
+        `Por favor verifica los siguientes campos: ${this.obtenerCamposInvalidosTexto()}.`,
         'info',
-        'Los campos requeridos están marcados con un *'
+        'Campos incompletos o incorrectos'
       );
       return;
     }
@@ -130,48 +139,24 @@ export class RegistrarEmpleado implements OnInit {
       '¿Está seguro de continuar con la actualización del empleado?',
       'question',
       'Actualizar empleado'
-    ).then(
-      res => {
-        if (!res.isConfirmed) return;
-        this.messages.mensajeEsperar();
+    ).then(res => {
+      if (!res.isConfirmed) return;
+      this.messages.mensajeEsperar();
 
-        const data: any = {
-          pkEmpleado: this.pkEmpleado,
-          empleado: this.formEmpleado.value
-        };
+      const data = {
+        pkEmpleado: this.pkValido,
+        empleado: this.form.value
+      };
 
-        this.empleados.actualizarEmpleado(data).toPromise().then(
-          respuesta => {
-            this.obtenerDetalleEmpleado(this.pkEmpleado).then(() => {
-              this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
-            });
-          }, error => {
-            this.messages.mensajeGenerico('error', 'error');
-          }
-        );
-      }
-    );
-  }
-
-  get cambiosForm(): boolean {
-    return this.formEmpleado.dirty;
-  }
-
-  public cerrarModal(): void {
-    if (!this.cambiosForm) {
-      this.modal.cerrarModal();
-      return;
-    }
-
-    this.messages.mensajeConfirmacionCustom(
-      '¿Está seguro de cerrar sin guardar cambios?',
-      'question',
-      'Cancelar registro'
-    ).then(
-      res => {
-        if (!res.isConfirmed) return;
-        this.modal.cerrarModal();
-      }
-    );
+      this.empleados.actualizarEmpleado(data).toPromise().then(
+        respuesta => {
+          this.form.markAsPristine();
+          this.obtenerDetalleEmpleado(this.pkValido).then(() => {
+            this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
+          });
+        },
+        () => this.messages.mensajeGenerico('Error al actualizar el empleado', 'error')
+      );
+    });
   }
 }

@@ -1,0 +1,68 @@
+.fs-7 {
+    font-size: 0.85rem;
+}
+
+/* Botones numéricos con efecto tecla 3D */
+.btn-page-number {
+    background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+    color: #054B6B;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: 
+        0 3px 0 #cbd5e1,
+        0 4px 8px rgba(0, 38, 56, 0.08);
+    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    min-width: 38px;
+    height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn-page-number:hover {
+    background: linear-gradient(180deg, #f0f9ff 0%, #e0f2fe 100%);
+    color: #00354E;
+    border-color: #7dd3fc !important;
+    transform: translateY(-2px);
+    box-shadow: 
+        0 4px 0 #7dd3fc,
+        0 6px 12px rgba(5, 75, 107, 0.15);
+}
+
+.btn-page-number:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #cbd5e1;
+}
+
+/* Página Activa: Azul Marino Profundo con bisel Dorado y profundidad 3D */
+.page-item.active .btn-page-number {
+    background: linear-gradient(135deg, #054B6B 0%, #00354E 100%);
+    color: #FFC107;
+    border: 1px solid #00283B !important;
+    box-shadow: 
+        0 3px 0 #002233,
+        0 6px 14px rgba(0, 53, 78, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    transform: translateY(-1px);
+}
+
+/* Botones Anterior / Siguiente con relieve suave */
+.page-item .page-link:not(.btn-page-number) {
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
+    color: #054B6B;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: 0 2px 0 #cbd5e1, 0 3px 6px rgba(0, 0, 0, 0.05);
+    transition: all 0.2s ease;
+}
+
+.page-item:not(.disabled) .page-link:not(.btn-page-number):hover {
+    background: #054B6B !important;
+    color: #ffffff !important;
+    border-color: #00354E !important;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 0 #002233, 0 5px 10px rgba(0, 53, 78, 0.2);
+}
+
+.page-item.disabled .page-link {
+    opacity: 0.5;
+    box-shadow: none;
+}

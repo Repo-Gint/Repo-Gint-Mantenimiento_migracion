@@ -1,23 +1,27 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ModalService } from '../../../../services/modal/modal';
 import { DepartamentosService } from '../../../../services/api/departamentos/departamentos';
 import { MessagesService } from '../../../../services/messages/messages';
 import { RegistrarDepartamento } from '../registrar-departamento/registrar-departamento';
+import { Paginacion, TablaCatalogoGlobal } from '../../../../components/tabla-catalogo-global/tabla-catalogo-global';
 
 @Component({
   selector: 'app-consulta-departamentos',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TablaCatalogoGlobal],
   standalone: true,
   templateUrl: './consulta-departamentos.html',
   styleUrl: './consulta-departamentos.css',
 })
-export class ConsultaDepartamentos implements OnInit, OnDestroy {
-  protected datosTabla: any = [];
-  protected textoBusqueda: string = '';
-  
-  // Objeto para recibir las métricas reales de la API
+export class ConsultaDepartamentos {
+  @ViewChild(TablaCatalogoGlobal) tablaGlobal!: TablaCatalogoGlobal;
+
+  protected datosTabla: any[] = [];
+  protected datosPaginados: any[] = [];
+  protected paginadorDepartamentos: any = null;
+
+  protected filtroEstatus: string = '';
   protected metricas: any = {
     total_departamentos: 0,
     activos_nave: 0,
@@ -25,83 +29,85 @@ export class ConsultaDepartamentos implements OnInit, OnDestroy {
     colaboradores_total: 0
   };
 
-  // Paginación exacta configurada a 5 elementos por página
-  protected paginaActual: number = 1;
-  protected elementosPorPagina: number = 5;
-
-  private intervalo: any;
+  private ultimaPaginacion: Paginacion = { page: 1, perPage: 5, search: '' };
+  private cargaInicialCompleta: boolean = false;
 
   constructor(
     private modal: ModalService,
-    private departamentos: DepartamentosService, 
+    private departamentos: DepartamentosService,
     private messages: MessagesService,
     private ch: ChangeDetectorRef
   ) {}
 
-  async ngOnInit(): Promise<any> {
-    this.messages.mensajeEsperar();
+  public async onConsultar(evento: { paginacion: Paginacion; mostrarLoader: boolean }): Promise<void> {
+    this.ultimaPaginacion = evento.paginacion;
 
-    await this.obtenerListaDepartamentos();
-    this.repetitiveInstruction();
+    if (evento.mostrarLoader && !this.cargaInicialCompleta) {
+      this.messages.mensajeEsperar();
+    }
 
-    this.messages.cerrarMensajes();
-  }
-
-  private repetitiveInstruction(): void {
-    this.intervalo = setInterval(() => {
-      this.obtenerListaDepartamentos();
-    }, 10000);
-  }
-
-  public async obtenerListaDepartamentos(): Promise<any> {
     try {
       const respuesta: any = await this.departamentos.obtenerListaDepartamentos().toPromise();
+      
       this.datosTabla = (respuesta.departaments || []).map((dep: any) => ({
         ...dep,
         activo: Number(dep.Active) === 1,
         estado: Number(dep.Active) === 1 ? 'Activo' : 'Inactivo'
       }));
+
       if (respuesta.metricas) {
         this.metricas = respuesta.metricas;
       }
-      this.ch.markForCheck();
+
+      this.procesarYEmpaquetarDatos();
     } catch (error) {
       this.datosTabla = [];
-    }
-  }
-
-  // --- FILTRO DE BÚSQUEDA REACTIVO ---
-  get departamentosFiltrados() {
-    if (!this.textoBusqueda || this.textoBusqueda.trim() === '') {
-      return this.datosTabla;
-    }
-    const query = this.textoBusqueda.toLowerCase();
-    return this.datosTabla.filter((dep: any) => 
-      (dep.Departament_ES && dep.Departament_ES.toLowerCase().includes(query)) ||
-      (dep.Departament_EN && dep.Departament_EN.toLowerCase().includes(query)) ||
-      (dep.Acronym && dep.Acronym.toLowerCase().includes(query))
-    );
-  }
-
-  // --- PAGINACIÓN CADA 5 ELEMENTOS ---
-  get departamentosPaginados() {
-    const inicio = (this.paginaActual - 1) * this.elementosPorPagina;
-    const fin = inicio + this.elementosPorPagina;
-    return this.departamentosFiltrados.slice(inicio, fin);
-  }
-
-  protected cambiarPagina(nuevaPagina: number): void {
-    this.messages.mensajeEsperar();
-    
-    setTimeout(() => {
-      this.paginaActual = nuevaPagina;
-      this.messages.cerrarMensajes();
+      if (evento.mostrarLoader) {
+        this.messages.mensajeGenerico('Error al obtener información de Departamentos', 'error');
+      }
+    } finally {
+      if (evento.mostrarLoader && !this.cargaInicialCompleta) {
+        this.cargaInicialCompleta = true;
+        this.messages.cerrarMensajes();
+      }
       this.ch.markForCheck();
-    }, 400); // Pausa fluida con el modal de espera requerido
+    }
   }
 
-  protected mathMin(a: number, b: number): number {
-    return Math.min(a, b);
+  public setFiltroEstatus(nuevoEstatus: string): void {
+    this.filtroEstatus = nuevoEstatus;
+    this.ultimaPaginacion.page = 1;
+    this.procesarYEmpaquetarDatos();
+  }
+
+  private procesarYEmpaquetarDatos(): void {
+    const query = (this.ultimaPaginacion.search || '').toLowerCase().trim();
+
+    const resultado = this.datosTabla.filter((dep: any) => {
+      const cumpleBusqueda = !query ||
+        (dep.Departament_ES && dep.Departament_ES.toLowerCase().includes(query)) ||
+        (dep.Departament_EN && dep.Departament_EN.toLowerCase().includes(query)) ||
+        (dep.Acronym && dep.Acronym.toLowerCase().includes(query));
+
+      const cumpleEstatus = this.filtroEstatus === '' || String(dep.Active) === String(this.filtroEstatus);
+
+      return cumpleBusqueda && cumpleEstatus;
+    });
+
+    const total = resultado.length;
+    const perPage = this.ultimaPaginacion.perPage || 5;
+    const lastPage = Math.ceil(total / perPage) || 1;
+    const currentPage = Math.min(this.ultimaPaginacion.page, lastPage);
+
+    const inicio = (currentPage - 1) * perPage;
+    const fin = inicio + perPage;
+
+    this.paginadorDepartamentos = {
+      data: resultado.slice(inicio, fin),
+      current_page: currentPage,
+      last_page: lastPage,
+      total: total
+    };
   }
 
   public cambiarStatus(departamento: any): void {
@@ -110,19 +116,19 @@ export class ConsultaDepartamentos implements OnInit, OnDestroy {
       'question',
       `${departamento.activo ? 'Inactivar' : 'Activar'} departamento`
     ).then(res => {
-      if (!res.isConfirmed) return; 
+      if (!res.isConfirmed) return;
 
       this.messages.mensajeEsperar();
 
-      this.departamentos.cambiarStatusDepartamento(departamento.id_departaments).subscribe(
-        respuesta => {
-          this.obtenerListaDepartamentos().then(() => {
-            this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
-          });
-        }, error => {
-          this.messages.mensajeGenerico('error', 'error');
+      this.departamentos.cambiarStatusDepartamento(departamento.id_departaments).subscribe({
+        next: (respuesta) => {
+          this.tablaGlobal?.refrescar();
+          this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
+        },
+        error: () => {
+          this.messages.mensajeGenerico('Error al cambiar el estado del departamento', 'error');
         }
-      );
+      });
     });
   }
 
@@ -132,9 +138,5 @@ export class ConsultaDepartamentos implements OnInit, OnDestroy {
     };
 
     this.modal.abrirModalConComponente(RegistrarDepartamento, data, 'md-modal');
-  }
-
-  ngOnDestroy(): void {
-    clearInterval(this.intervalo);
   }
 }

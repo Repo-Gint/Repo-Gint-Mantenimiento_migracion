@@ -1,106 +1,143 @@
-<div class="modal-body dashboard p-4">
-    <!-- Header Corporativo Estilo MES/SCADA -->
-    <div class="d-flex align-items-center mb-4 pb-3 border-bottom">
-        <div class="bg-primary bg-opacity-10 text-primary p-3 rounded-3 me-3 fs-4">
-            <i class="bi bi-diagram-3-fill"></i>
-        </div>
-        <div>
-            <div class="text-uppercase text-muted fw-bold small tracking-wider">
-                CATÁLOGO CORPORATIVO • FORM-DEPTO-01
-            </div>
-            <h4 class="fw-bold text-dark mb-1">
-                {{ pkDepartamento == null ? 'Registrar' : 'Actualizar' }} departamento
-            </h4>
-            <p class="text-muted small mb-0">
-                Definición de centro operativo y claves bilingües de despacho.
-            </p>
-        </div>
-    </div>
+<app-modal-formulario-global
+    tituloEntidad="departamento"
+    moduloPadre="Catálogos Corporativos / Departamentos"
+    icono="bi-diagram-3-fill"
+    [pkRegistro]="pkDepartamento"
+    [formGroup]="form"
+    (registrar)="registrarDepartamento()"
+    (actualizar)="actualizarDepartamento()">
 
-    <!-- Vista Previa Identificador -->
-    <div class="alert bg-light border rounded-3 p-3 mb-4 d-flex justify-content-between align-items-center">
-        <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-hdd-network text-primary fs-5"></i>
-            <div>
-                <span class="d-block text-uppercase text-muted fw-bold fs-xxs">Vista Previa Identificador</span>
-                <span class="small text-dark">Código generado para órdenes y tags SCADA</span>
+    <form formulario [formGroup]="form" class="row g-4" autocomplete="off">
+        <!-- Vista Previa Identificador SCADA -->
+        <div class="col-12">
+            <div class="p-3 rounded-3 d-flex justify-content-between align-items-center" style="background-color: rgba(5, 75, 107, 0.06); border: 1px solid rgba(5, 75, 107, 0.15);">
+                <div class="d-flex align-items-center gap-3">
+                    <i class="bi bi-hdd-network fs-4" style="color: #054B6B;"></i>
+                    <div>
+                        <span class="d-block text-uppercase text-muted fw-bold fs-xxs">Vista Previa Identificador</span>
+                        <span class="fs-xxs text-dark">Código generado para órdenes y tags SCADA</span>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge px-3 py-2 font-monospace fw-bold text-uppercase" style="background-color: #054B6B; color: #FFC107;">
+                        {{ form.get('Acronym')?.value || 'DEP' }}
+                    </span>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-2 fs-xxs fw-bold" *ngIf="form.get('Acronym')?.valid">
+                        VÁLIDO
+                    </span>
+                </div>
             </div>
         </div>
-        <div>
-            <span class="badge bg-primary px-3 py-2 font-monospace fw-bold">{{ formDepartamento.get('Acronym')?.value || 'DEP' }}</span>
-            <span class="badge bg-success-subtle text-success border border-success-subtle ms-1 px-2 py-2">VÁLIDO</span>
-        </div>
-    </div>
 
-    <!-- Formulario Principal con validación visual en rojo -->
-    <form [formGroup]="formDepartamento" class="row g-3" autocomplete="off">
+        <!-- Campo 1: Departamento_ES -->
         <div class="col-lg-6">
-            <label for="Departament_ES" class="form-label fw-bold text-dark small">Departamento_ES <span class="text-danger">*</span></label>
-            <div class="input-group input-group-sm">
-                <span class="input-group-text bg-light border-end-0 text-muted" [ngClass]="{'border-danger text-danger': formDepartamento.get('Departament_ES')?.invalid && (formDepartamento.get('Departament_ES')?.touched || submitted)}"><i class="bi bi-globe"></i></span>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="Departament_ES" class="form-label fw-bold text-dark fs-7 mb-0">Departamento (ES):</label>
+                <span class="badge badge-req fs-xxs fw-bold px-2 py-1 rounded">REQUERIDO</span>
+            </div>
+            <div class="input-group input-group-custom"
+                 [class.is-invalid-group]="campoEsInvalido('Departament_ES')"
+                 [class.is-valid-group]="campoEsValido('Departament_ES')">
+                <span class="input-group-text bg-white border-end-0 ps-3">
+                    <i class="bi bi-globe fs-6"></i>
+                </span>
                 <input id="Departament_ES" type="text"
-                    class="form-control form-control-sm border-start-0 shadow-none" 
-                    [ngClass]="{'is-invalid': formDepartamento.get('Departament_ES')?.invalid && (formDepartamento.get('Departament_ES')?.touched || submitted)}"
+                    class="form-control border-start-0 ps-2 shadow-none"
                     placeholder="Castellano (Oficial)"
                     formControlName="Departament_ES">
-                <div class="invalid-feedback">
-                    Campo obligatorio (Solo letras y espacios).
-                </div>
+
+                <span class="input-group-text bg-white border-start-0 pe-3" *ngIf="campoEsInvalido('Departament_ES')">
+                    <i class="bi bi-exclamation-circle-fill text-danger fs-6 animate-pulse"></i>
+                </span>
+                <span class="input-group-text bg-white border-start-0 pe-3" *ngIf="campoEsValido('Departament_ES')">
+                    <i class="bi bi-check-circle-fill text-success fs-6 animate-check-pop"></i>
+                </span>
             </div>
-            <small class="text-muted fs-xxs mt-1 d-block">Nombre oficial para reportes ejecutivos y bitácoras.</small>
+
+            <div *ngIf="campoEsInvalido('Departament_ES')" class="text-danger fs-xxs mt-1 fw-semibold d-flex align-items-center gap-1 animate-fade-in">
+                <i class="bi bi-x-circle-fill"></i>
+                <span>{{ obtenerMensajeError('Departament_ES') }}</span>
+            </div>
+            <small *ngIf="!campoEsInvalido('Departament_ES')" class="text-muted fs-xxs mt-1 d-block">
+                Nombre oficial para reportes ejecutivos y bitácoras.
+            </small>
         </div>
 
+        <!-- Campo 2: Departamento_EN -->
         <div class="col-lg-6">
-            <label for="Departament_EN" class="form-label fw-bold text-dark small">Departamento_EN <span class="text-danger">*</span></label>
-            <div class="input-group input-group-sm">
-                <span class="input-group-text bg-light border-end-0 text-muted" [ngClass]="{'border-danger text-danger': formDepartamento.get('Departament_EN')?.invalid && (formDepartamento.get('Departament_EN')?.touched || submitted)}"><i class="bi bi-translate"></i></span>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="Departament_EN" class="form-label fw-bold text-dark fs-7 mb-0">Departamento (EN):</label>
+                <span class="badge badge-req fs-xxs fw-bold px-2 py-1 rounded">REQUERIDO</span>
+            </div>
+            <div class="input-group input-group-custom"
+                 [class.is-invalid-group]="campoEsInvalido('Departament_EN')"
+                 [class.is-valid-group]="campoEsValido('Departament_EN')">
+                <span class="input-group-text bg-white border-end-0 ps-3">
+                    <i class="bi bi-translate fs-6"></i>
+                </span>
                 <input id="Departament_EN" type="text"
-                    class="form-control form-control-sm border-start-0 shadow-none" 
-                    [ngClass]="{'is-invalid': formDepartamento.get('Departament_EN')?.invalid && (formDepartamento.get('Departament_EN')?.touched || submitted)}"
+                    class="form-control border-start-0 ps-2 shadow-none"
                     placeholder="English (MES / ERP)"
                     formControlName="Departament_EN">
-                <div class="invalid-feedback">
-                    Campo obligatorio (Solo letras y espacios).
-                </div>
+
+                <span class="input-group-text bg-white border-start-0 pe-3" *ngIf="campoEsInvalido('Departament_EN')">
+                    <i class="bi bi-exclamation-circle-fill text-danger fs-6 animate-pulse"></i>
+                </span>
+                <span class="input-group-text bg-white border-start-0 pe-3" *ngIf="campoEsValido('Departament_EN')">
+                    <i class="bi bi-check-circle-fill text-success fs-6 animate-check-pop"></i>
+                </span>
             </div>
-            <small class="text-muted fs-xxs mt-1 d-block">Designación bilingüe requerida para sincronización.</small>
+
+            <div *ngIf="campoEsInvalido('Departament_EN')" class="text-danger fs-xxs mt-1 fw-semibold d-flex align-items-center gap-1 animate-fade-in">
+                <i class="bi bi-x-circle-fill"></i>
+                <span>{{ obtenerMensajeError('Departament_EN') }}</span>
+            </div>
+            <small *ngIf="!campoEsInvalido('Departament_EN')" class="text-muted fs-xxs mt-1 d-block">
+                Designación bilingüe requerida para sincronización.
+            </small>
         </div>
 
+        <!-- Campo 3: Acronym -->
         <div class="col-lg-12">
-            <label for="Acronym" class="form-label fw-bold text-dark small">Acronym (Abreviatura) <span class="text-danger">*</span></label>
-            <div class="input-group input-group-sm">
-                <span class="input-group-text bg-light border-end-0 text-muted" [ngClass]="{'border-danger text-danger': formDepartamento.get('Acronym')?.invalid && (formDepartamento.get('Acronym')?.touched || submitted)}"><i class="bi bi-tag"></i></span>
-                <input id="Acronym" type="text"
-                    class="form-control form-control-sm border-start-0 shadow-none text-uppercase" 
-                    [ngClass]="{'is-invalid': formDepartamento.get('Acronym')?.invalid && (formDepartamento.get('Acronym')?.touched || submitted)}"
-                    placeholder="Ej. MTTO"
-                    formControlName="Acronym">
-                <div class="invalid-feedback">
-                    Campo obligatorio (2 a 5 caracteres, solo letras).
-                </div>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="Acronym" class="form-label fw-bold text-dark fs-7 mb-0">Acronym (Abreviatura):</label>
+                <span class="badge badge-req fs-xxs fw-bold px-2 py-1 rounded">2 A 5 LETRAS</span>
             </div>
-            <small class="text-muted fs-xxs mt-1 d-block">Abreviatura única para tags de pasarela.</small>
+            <div class="input-group input-group-custom"
+                 [class.is-invalid-group]="campoEsInvalido('Acronym')"
+                 [class.is-valid-group]="campoEsValido('Acronym')">
+                <span class="input-group-text bg-white border-end-0 ps-3">
+                    <i class="bi bi-tag fs-6"></i>
+                </span>
+                <input id="Acronym" type="text"
+                    class="form-control border-start-0 ps-2 shadow-none fw-bold text-uppercase"
+                    placeholder="Ej. MTTO"
+                    maxlength="5"
+                    formControlName="Acronym">
+
+                <span class="input-group-text bg-white border-start-0 pe-3" *ngIf="campoEsInvalido('Acronym')">
+                    <i class="bi bi-exclamation-circle-fill text-danger fs-6 animate-pulse"></i>
+                </span>
+                <span class="input-group-text bg-white border-start-0 pe-3" *ngIf="campoEsValido('Acronym')">
+                    <i class="bi bi-check-circle-fill text-success fs-6 animate-check-pop"></i>
+                </span>
+            </div>
+
+            <div *ngIf="campoEsInvalido('Acronym')" class="text-danger fs-xxs mt-1 fw-semibold d-flex align-items-center gap-1 animate-fade-in">
+                <i class="bi bi-x-circle-fill"></i>
+                <span>{{ obtenerMensajeError('Acronym') }}</span>
+            </div>
+            <small *ngIf="!campoEsInvalido('Acronym')" class="text-muted fs-xxs mt-1 d-block">
+                Abreviatura única para tags de pasarela.
+            </small>
+        </div>
+
+        <!-- Nota Informativa Industrial -->
+        <div class="col-12">
+            <div class="p-3 rounded-3 d-flex align-items-center gap-2 fs-xxs fw-medium" style="background-color: rgba(5, 75, 107, 0.06); border: 1px solid rgba(5, 75, 107, 0.15); color: #054B6B;">
+                <i class="bi bi-info-circle-fill fs-5"></i>
+                <span>Los departamentos creados quedan inmediatamente disponibles para órdenes y asignación en planta.</span>
+            </div>
         </div>
     </form>
-
-    <!-- Nota Informativa Industrial -->
-    <div class="mt-4 p-3 bg-primary-subtle border border-primary-subtle rounded-3 text-primary small d-flex align-items-center gap-2">
-        <i class="bi bi-info-circle-fill fs-5"></i>
-        <span>Los departamentos creados quedan inmediatamente disponibles para órdenes y asignación en planta.</span>
-    </div>
-</div>
-
-<div class="modal-footer bg-light px-4 py-3 d-flex justify-content-between align-items-center">
-    <span class="text-muted small">Campos marcados con <span class="text-danger">*</span> son obligatorios</span>
-    <div class="d-flex gap-2">
-        <button class="btn btn-sm btn-outline-secondary px-3" (click)="cerrarModal()">
-            {{ cambiosForm || pkDepartamento != null ? 'Cancelar' : 'Cerrar' }}
-        </button>
-        <button *ngIf="pkDepartamento == null" class="btn btn-sm btn-primary px-4 fw-medium shadow-sm d-flex align-items-center gap-1" (click)="registrarDepartamento()">
-            <i class="bi bi-check-lg"></i> Registrar departamento
-        </button> 
-        <button *ngIf="pkDepartamento != null" class="btn btn-sm btn-warning px-4 fw-medium shadow-sm text-dark d-flex align-items-center gap-1" (click)="actualizarDepartamento()">
-            <i class="bi bi-arrow-repeat"></i> Actualizar departamento
-        </button>
-    </div>
-</div>
+</app-modal-formulario-global>

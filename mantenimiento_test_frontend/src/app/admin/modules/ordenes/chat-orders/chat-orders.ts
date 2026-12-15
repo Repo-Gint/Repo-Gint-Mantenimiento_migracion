@@ -108,10 +108,7 @@ export class ChatOrdenesComponent implements OnInit {
       }
 
       if (this.pkOrden != null) {
-        await Promise.all([
-          this.obtenerDetalleOrden(this.pkOrden),
-          this.obtenerMensajesOrden(this.pkOrden)
-        ]);
+        await Promise.all([this.obtenerDetalleOrden(this.pkOrden), this.obtenerMensajesOrden(this.pkOrden)]);
       } else {
         console.warn('Advertencia: pkOrden es nulo, no se puede consultar la orden.');
       }
@@ -399,11 +396,7 @@ export class ChatOrdenesComponent implements OnInit {
         'Escribe el comentario técnico de seguimiento *'
       );
     } else if (nuevoEstatus === 4) {
-      this.abrirModalComentarioEstatus(
-        4,
-        'Cancelar Orden de Mantenimiento',
-        'Escribe el motivo por el cual se cancela la orden *'
-      );
+      this.abrirModalComentarioEstatus(4, 'Cancelar Orden de Mantenimiento', 'Escribe el motivo por el cual se cancela la orden *');
     } else if (nuevoEstatus === 5) {
       this.abrirModalSolucion(orden);
     } else if (nuevoEstatus === 6) {

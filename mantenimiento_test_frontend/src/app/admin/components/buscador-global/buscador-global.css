@@ -1,0 +1,60 @@
+.fs-7 {
+    font-size: 0.85rem;
+}
+
+/* Tarjeta con el Azul Marino Profundo del Sidenav y luz sutil */
+.card-modern-header {
+    background: linear-gradient(135deg, #00354E 0%, #054B6B 60%, #08638A 100%);
+    border: 1px solid rgba(255, 193, 7, 0.25);
+    box-shadow: 0 12px 28px -6px rgba(0, 38, 56, 0.22), 0 4px 10px -4px rgba(0, 53, 78, 0.12);
+    position: relative;
+    overflow: hidden;
+}
+
+/* Detalle superior sutil en dorado ámbar */
+.card-modern-header::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #00354E 0%, #FFC107 50%, #00354E 100%);
+    opacity: 0.85;
+}
+
+/* Contenedor del Input limpio y nítido */
+.input-group-search {
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    border-radius: 0.85rem;
+    overflow: hidden;
+    background-color: #ffffff;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 2px 6px rgba(0, 25, 38, 0.15);
+}
+
+/* Al hacer clic o Ctrl + K, resalta con el Ámbar Dorado del menú */
+.input-group-search:focus-within {
+    border-color: #FFC107;
+    box-shadow: 0 0 0 4px rgba(255, 193, 7, 0.28), 0 8px 20px -4px rgba(0, 25, 38, 0.25);
+    transform: translateY(-1px);
+}
+
+/* Ícono de lupa alineado al azul marino */
+.input-group-search .text-indigo {
+    color: #054B6B !important;
+    transition: color 0.25s ease;
+}
+
+.input-group-search:focus-within .text-indigo {
+    color: #D97706 !important;
+}
+
+.input-group-search input {
+    color: #0f172a;
+}
+
+.input-group-search input::placeholder {
+    color: #64748b;
+    font-weight: 400;
+}

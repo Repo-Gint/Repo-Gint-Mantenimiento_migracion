@@ -1,0 +1,14 @@
+<div class="card card-modern-header rounded-4 mb-4 w-100">
+    <div class="card-body py-3 px-4">
+        <div class="row align-items-center g-3">
+            <div class="col-12">
+                <div class="input-group input-group-search">
+                    <span class="input-group-text bg-transparent border-0 text-indigo ps-3">
+                        <i class="bi bi-search fs-5"></i>
+                    </span>
+                    <input #inputBusqueda type="text" class="form-control bg-transparent border-0 ps-2 shadow-none fs-7 fw-medium" [placeholder]="placeholder" [(ngModel)]="valor" (input)="onBuscar()">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

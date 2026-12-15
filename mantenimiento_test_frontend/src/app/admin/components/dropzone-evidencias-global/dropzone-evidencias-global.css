@@ -1,0 +1,117 @@
+.file-upload__upload {
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  border-radius: 20px;
+  padding: 30px 20px;
+  text-align: center;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  border: 1px dashed rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  transition: all 0.35s ease;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+}
+
+.file-upload__upload:hover,
+.file-upload__upload.drag {
+  border-color: #ffb703;
+  transform: translateY(-2px);
+}
+
+.file-upload__input-sphere {
+  z-index: -1;
+  position: absolute;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  filter: blur(80px);
+  background: rgba(126, 253, 227, 0.3);
+  transition: width 0.4s ease, height 0.4s ease;
+}
+
+.file-upload__first-sphere { top: -40px; right: 20px; }
+.file-upload__second-sphere { bottom: -40px; left: 20px; }
+
+.file-upload__upload:hover .file-upload__input-sphere,
+.file-upload__upload.drag .file-upload__input-sphere {
+  width: 280px;
+  height: 280px;
+}
+
+.underline-hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.file-upload__item {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.file-icon-img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  cursor: pointer;
+}
+
+.file-upload__item-progress {
+  width: 100%;
+  height: 6px;
+  background-color: #e2e8f0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.file-upload__item-progress-bar {
+  height: 100%;
+  background: linear-gradient(to right, #7efde3, #c7fe42);
+  border-radius: 4px;
+  transition: width 0.15s ease-out;
+}
+
+.image-lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10050;
+}
+
+.image-lightbox-content {
+  position: relative;
+  max-width: 90vw;
+  max-height: 85vh;
+}
+
+.lightbox-img {
+  max-width: 100%;
+  max-height: 85vh;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.btn-close-lightbox {
+  position: absolute;
+  top: -18px;
+  right: -18px;
+  background-color: #ffb703;
+  color: #034079;
+  border: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}

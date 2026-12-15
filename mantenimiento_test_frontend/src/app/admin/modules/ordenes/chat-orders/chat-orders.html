@@ -42,10 +42,7 @@
                 </small>
               </div>
 
-              <select class="form-select form-select-sm form-select-custom-light"
-                      [ngModel]="orden.id_status_order"
-                      (change)="cambiarEstatusOrden(orden, $event)"
-                      [disabled]="esOrdenCerrada">
+              <select class="form-select form-select-sm form-select-custom-light" [ngModel]="orden.id_status_order" (change)="cambiarEstatusOrden(orden, $event)" [disabled]="esOrdenCerrada">
                 <option *ngFor="let st of statusDisponiblesSelect" [ngValue]="st.id_status_order">
                   {{ st.status }}
                 </option>
@@ -121,11 +118,8 @@
               </div>
 
               <!-- Burbuja de Mensaje -->
-              <div class="message-bubble px-3 py-2"
-                   [class.mb-3]="i === mensajesOrden.length - 1 || mostrarRemitente(i + 1)"
-                   [class.mb-1]="!mostrarRemitente(i + 1)"
-                   [class.message-bubble--out]="mensaje.es_admin"
-                   [class.message-bubble--in]="!mensaje.es_admin">
+              <div class="message-bubble px-3 py-2" [class.mb-3]="i === mensajesOrden.length - 1 || mostrarRemitente(i + 1)" [class.mb-1]="!mostrarRemitente(i + 1)"
+                   [class.message-bubble--out]="mensaje.es_admin" [class.message-bubble--in]="!mensaje.es_admin">
 
                 <div *ngIf="mostrarRemitente(i)" class="message-header d-flex justify-content-between align-items-center mb-1">
                   <strong class="sender-name" [class.text-white]="mensaje.es_admin" [class.text-primary]="!mensaje.es_admin">
@@ -206,14 +200,11 @@
       </div>
       <div class="modal-body" [formGroup]="formComentario">
         <label class="form-label text-secondary small fw-bold">{{ labelModalComentario }}</label>
-        <textarea class="form-control" rows="4" formControlName="comentario"
-                  [placeholder]="estatusPendienteModal === 4 ? 'Indica la razón detallada de la cancelación...' : 'Indica qué trabajos se están iniciando...'"></textarea>
+        <textarea class="form-control" rows="4" formControlName="comentario" [placeholder]="estatusPendienteModal === 4 ? 'Indica la razón detallada de la cancelación...' : 'Indica qué trabajos se están iniciando...'"></textarea>
       </div>
       <div class="modal-footer border-top">
         <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cerrar</button>
-        <button type="button" class="btn px-4"
-                [ngClass]="estatusPendienteModal === 4 ? 'btn-danger' : 'btn-primary'"
-                (click)="confirmarCambioEstatusConComentario()">
+        <button type="button" class="btn px-4" [ngClass]="estatusPendienteModal === 4 ? 'btn-danger' : 'btn-primary'" (click)="confirmarCambioEstatusConComentario()">
           Confirmar y Notificar
         </button>
       </div>
@@ -236,8 +227,7 @@
           <label class="form-label text-secondary small fw-bold">Selecciona o agrega los técnicos asignados *</label>
           <div class="border rounded p-2" style="max-height: 200px; overflow-y: auto;">
             <div *ngFor="let tec of listaTecnicos" class="form-check py-1 px-3 rounded hover-bg-light">
-              <input class="form-check-input" type="checkbox" [id]="'tecReasignar_' + tec.value"
-                     [checked]="tec.checked" (change)="toggleTecnicoReasignacion(tec)">
+              <input class="form-check-input" type="checkbox" [id]="'tecReasignar_' + tec.value" [checked]="tec.checked" (change)="toggleTecnicoReasignacion(tec)">
               <label class="form-check-label w-100" [for]="'tecReasignar_' + tec.value" style="cursor: pointer;">
                 {{ tec.label }}
               </label>
@@ -246,14 +236,12 @@
         </div>
         <div>
           <label class="form-label text-secondary small fw-bold">Motivo de la reasignación *</label>
-          <textarea class="form-control" rows="3" formControlName="motivo"
-                    placeholder="Explica el motivo por el cual se reasigna la orden..."></textarea>
+          <textarea class="form-control" rows="3" formControlName="motivo" placeholder="Explica el motivo por el cual se reasigna la orden..."></textarea>
         </div>
       </div>
       <div class="modal-footer border-top">
         <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
-        <button type="button" class="btn text-white px-4" style="background-color: #6610f2;"
-                (click)="confirmarReasignacionOrden()">
+        <button type="button" class="btn text-white px-4" style="background-color: #6610f2;" (click)="confirmarReasignacionOrden()">
           Reasignar y Notificar
         </button>
       </div>

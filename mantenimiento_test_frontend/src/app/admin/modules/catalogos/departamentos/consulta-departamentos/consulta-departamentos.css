@@ -1,69 +1,31 @@
-.dashboard-container {
-    background-color: #f8f9fa;
-    min-height: 100vh;
+/* Tarjetas KPI con relieve 3D y borde superior Marino/Dorado */
+.metric-card-3d {
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    border: 1px solid #cbd5e1;
+    border-top: 3px solid #054B6B;
+    box-shadow: 
+        0 10px 22px -6px rgba(0, 38, 56, 0.1),
+        0 4px 10px -4px rgba(5, 75, 107, 0.06),
+        inset 0 1px 0 #ffffff;
+    transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.tracking-wider {
-    letter-spacing: 0.08em;
-    font-size: 0.7rem;
+.metric-card-3d:hover {
+    transform: translateY(-3px);
+    border-top-color: #FFC107;
+    box-shadow: 
+        0 16px 30px -8px rgba(0, 38, 56, 0.16),
+        0 6px 14px -4px rgba(5, 75, 107, 0.1);
 }
 
-.fs-xxs {
-    font-size: 0.65rem;
-}
-
-.table-light-header {
-    background-color: #f8fafc;
-    color: #475569;
-    font-weight: 600;
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    border-bottom: 2px solid #e2e8f0;
-}
-
-/* Buscador Animado Profesional */
-.search-animated-box {
-    background-color: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 50rem;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.search-animated-box:focus-within {
-    background-color: #ffffff;
-    border-color: #0284c7;
-    box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.12);
-    transform: translateY(-1px);
-}
-
-.btn-action-light {
-    width: 32px;
-    height: 32px;
-    border-radius: 6px;
-    border: 1px solid #e2e8f0;
-    background: #ffffff;
-    display: inline-flex;
+.metric-icon-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #054B6B 0%, #00354E 100%);
+    color: #FFC107;
+    display: flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.2s ease;
-    cursor: pointer;
-}
-
-.btn-edit-light:hover {
-    background-color: #0284c7;
-    color: #ffffff;
-    border-color: #0284c7;
-}
-
-.btn-delete-light:hover {
-    background-color: #dc2626;
-    color: #ffffff;
-    border-color: #dc2626;
-}
-
-.btn-success-light:hover {
-    background-color: #16a34a;
-    color: #ffffff;
-    border-color: #16a34a;
+    box-shadow: 0 3px 8px rgba(0, 53, 78, 0.25);
 }

@@ -1,0 +1,89 @@
+<label class="section-label mb-2 fw-bold text-dark d-flex align-items-center gap-2">
+    <i class="bi" [ngClass]="icono" style="color: #ffb703;"></i>
+    <span>{{ titulo }}</span>
+</label>
+
+<div class="file-upload__upload"
+     *ngIf="!deshabilitado"
+     [class.drag]="isDragging"
+     (dragover)="onDragOver($event)"
+     (dragleave)="onDragLeave($event)"
+     (drop)="onDrop($event)"
+     (click)="fileInput.click()">
+    
+    <div class="file-upload__input-sphere file-upload__first-sphere"></div>
+    <div class="file-upload__input-sphere file-upload__second-sphere"></div>
+    <input #fileInput type="file" multiple accept="image/*" (change)="onFileSelected($event)" hidden />
+    
+    <div class="file-upload__icon-glow mb-2">
+        <i class="bi bi-cloud-arrow-up-fill display-5" style="color: #ffb703;"></i>
+    </div>
+
+    <p class="file-upload__input-title m-0 fw-semibold text-white">
+        Arrastra y suelta tus imágenes aquí o <span class="fw-bold underline-hover" style="color: #ffb703;">Explorar</span>
+    </p>
+    <span class="file-upload__input-text text-white-50 mt-1">{{ maxTamanoMb }} Mb máximo por archivo</span>
+</div>
+
+<!-- Lista de Archivos Cargados -->
+<div class="file-upload__bottom active mt-3" *ngIf="images.length > 0">
+    <h6 class="fw-bold mb-2 small text-uppercase" style="color: #034079;">
+        Archivos Adjuntos ({{ images.length }})
+    </h6>
+
+    <div class="file-upload__list d-flex flex-column gap-2">
+        <div *ngFor="let img of images; let i = index" class="file-upload__item d-flex align-items-center gap-3 p-3 rounded-3">
+            
+            <div class="file-upload__item-icon cursor-pointer" (click)="abrirPreviewImagen(img.url_evidence_image)">
+                <img [src]="img.url_evidence_image" class="file-icon-img rounded" alt="evidence-preview">
+            </div>
+
+            <div class="file-upload__item-info flex-grow-1">
+                <div class="d-flex align-items-center justify-content-between mb-1">
+                    <span class="file-name text-dark fw-bold text-truncate" style="max-width: 220px;">
+                        {{ img.nombreArchivo || ('Evidencia_' + (i + 1) + '.jpg') }}
+                    </span>
+                    <span class="file-upload__item-size text-muted small">
+                        {{ img.tamanoTexto || 'Sincronizado' }}
+                    </span>
+                </div>
+
+                <div class="file-upload__item-progress my-1">
+                    <div class="file-upload__item-progress-bar" [style.width.%]="img.progreso || 100"></div>
+                </div>
+
+                <div class="file-upload__number-progress text-muted small">
+                    <span class="file-upload__item-number fw-semibold">{{ img.progreso || 100 }}%</span> completado
+                </div>
+            </div>
+
+            <div class="file-upload__icon-box d-flex align-items-center gap-2">
+                <div class="text-success" *ngIf="(img.progreso || 100) >= 100">
+                    <i class="bi bi-check-circle-fill fs-5"></i>
+                </div>
+
+                <button type="button" class="btn btn-sm btn-light border rounded-circle p-1"
+                        (click)="abrirPreviewImagen(img.url_evidence_image)" title="Ver imagen">
+                    <i class="bi bi-search text-primary"></i>
+                </button>
+
+                <button *ngIf="!deshabilitado" type="button" class="btn btn-sm btn-light border rounded-circle p-1"
+                        (click)="$event.stopImmediatePropagation(); $event.preventDefault(); solicitarEliminar(i, img.id_eviden_order || 0)"
+                        title="Eliminar evidencia">
+                    <i class="bi bi-x-lg text-danger"></i>
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- Lightbox Modal Para Previsualización -->
+<div class="image-lightbox-backdrop" *ngIf="imagenSeleccionadaZoom" (click)="cerrarPreviewImagen()">
+    <div class="image-lightbox-content" (click)="$event.stopPropagation()">
+        <img [src]="imagenSeleccionadaZoom" class="lightbox-img" alt="Vista previa">
+        <button type="button" class="btn-close-lightbox" (click)="cerrarPreviewImagen()">
+            <i class="bi bi-x-lg"></i>
+        </button>
+    </div>
+</div>

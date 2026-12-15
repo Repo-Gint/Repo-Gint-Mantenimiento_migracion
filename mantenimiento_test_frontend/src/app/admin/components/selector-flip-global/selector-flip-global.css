@@ -1,0 +1,346 @@
+@import url('https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;700&display=swap');
+
+:host {
+  --primary-blue: #034079;
+  --accent-yellow: #ffb703;
+  --border-color: #cbd5e1;
+  --text-muted: #64748b;
+  display: block;
+  width: 100%;
+}
+
+/* =======================================================
+   DESPLEGABLE PERSONALIZADO
+   ======================================================= */
+.custom-dropdown-container {
+  position: relative;
+  z-index: 10;
+  isolation: isolate;
+}
+
+.custom-dropdown-container.menu-open,
+.custom-dropdown-container:has(.custom-dropdown-menu) {
+  z-index: 1055 !important;
+}
+
+.form-floating-custom {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.form-floating-custom .input-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1.15rem;
+  color: var(--primary-blue);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.custom-select-trigger {
+  width: 100%;
+  min-height: 58px;
+  padding: 24px 38px 8px 44px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--primary-blue);
+  background-color: #ffffff;
+  border: 2px solid var(--border-color);
+  border-radius: 12px;
+  cursor: inherit;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.form-floating-custom:hover:not(.bg-light) .custom-select-trigger {
+  border-color: #94a3b8;
+}
+
+.form-floating-custom.bg-light .custom-select-trigger {
+  background-color: #f1f5f9;
+  opacity: 0.85;
+}
+
+.form-floating-custom.is-invalid-select .custom-select-trigger {
+  border-color: #ef4444 !important;
+  background-color: #fef2f2 !important;
+}
+
+.form-floating-custom.is-valid-select .custom-select-trigger {
+  border-color: #10b981 !important;
+  background-color: #f0fdf4 !important;
+}
+
+.form-floating-custom label {
+  position: absolute;
+  left: 44px;
+  top: 8px !important;
+  transform: none !important;
+  font-size: 0.72rem !important;
+  font-weight: 800 !important;
+  color: var(--primary-blue) !important;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  pointer-events: none;
+  z-index: 2;
+  margin: 0;
+}
+
+.form-floating-custom::after {
+  content: "\F282";
+  font-family: "bootstrap-icons";
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--primary-blue);
+  font-size: 0.9rem;
+  pointer-events: none;
+  z-index: 3;
+  transition: transform 0.2s ease;
+}
+
+.custom-dropdown-container.menu-open .form-floating-custom::after {
+  transform: translateY(-50%) rotate(180deg);
+}
+
+.custom-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 100%;
+  background-color: #ffffff;
+  border: 2px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(3, 64, 121, 0.22);
+  z-index: 9999 !important;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 8px 12px;
+}
+
+/* =======================================================
+   CHECKLIST FLIPBOX 3D (CUBOS ISOMÉTRICOS ORIGINALES)
+   ======================================================= */
+.flipBox {
+  position: relative;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  margin: 6px 0;
+  padding: 8px 12px 8px 48px;
+  cursor: pointer;
+  font-family: 'Ubuntu', sans-serif;
+  user-select: none;
+  perspective: 750px;
+  min-height: 38px;
+}
+
+.flipBox:hover {
+  background-color: #f8fafc;
+  border-radius: 6px;
+}
+
+.flipBox:active > .flipBox_boxOuter {
+  height: 25%;
+}
+
+.flipBox span:last-child,
+.flipBox label,
+.flipBox > span {
+  display: inline-block !important;
+  padding-left: 0 !important;
+  font-weight: 700;
+  color: var(--primary-blue);
+  font-size: 0.92rem;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.flipBox > input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Animaciones Checkbox */
+.flipBox > input:checked ~ .flipBox_boxOuter {
+  animation: flipBox1 1s forwards linear;
+}
+
+.flipBox > input:checked ~ .flipBox_boxOuter .flipBox_box {
+  animation: flipBox2 1s forwards ease-in-out;
+}
+
+.flipBox > input:checked ~ .flipBox_shadow {
+  animation: flipBox3 1s forwards ease-in-out;
+}
+
+.flipBox > input:not(:checked) ~ .flipBox_boxOuter {
+  animation: flipBox4 1s forwards linear;
+}
+
+.flipBox > input:not(:checked) ~ .flipBox_boxOuter .flipBox_box {
+  animation: flipBox5 1s forwards ease-in-out;
+}
+
+.flipBox > input:not(:checked) ~ .flipBox_shadow {
+  animation: flipBox6 1s forwards ease-in-out;
+}
+
+/* Posicionamiento exacto del Cubo 3D sobre la Sombra */
+.flipBox_boxOuter {
+  position: absolute;
+  left: 12px !important;
+  top: 50% !important;
+  width: 1.1em;
+  height: 1.1em;
+  transform: translateY(-50%);
+  transform-origin: top;
+  transition: height 0.25s;
+  transform-style: preserve-3d;
+}
+
+.flipBox_box {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1.1em;
+  height: 100%;
+  transform: translate(-50%, -50%);
+  transform-style: preserve-3d;
+}
+
+.flipBox_box > div {
+  position: absolute;
+  width: 1.1em;
+  box-shadow: 0 0 0.25em rgba(0, 0, 0, 0.45) inset;
+}
+
+/* Caras del Cubo 3D */
+.flipBox_box > div:nth-child(1) {
+  background-image: linear-gradient(var(--primary-blue), var(--accent-yellow));
+  transform: rotateY(0deg) translateX(50%) rotateY(90deg);
+  height: 100%;
+}
+
+.flipBox_box > div:nth-child(2) {
+  background-image: linear-gradient(var(--primary-blue), var(--accent-yellow));
+  transform: rotateY(90deg) translateX(50%) rotateY(90deg);
+  height: 100%;
+}
+
+.flipBox_box > div:nth-child(3) {
+  background-image: linear-gradient(var(--primary-blue), var(--accent-yellow));
+  transform: rotateY(180deg) translateX(50%) rotateY(90deg);
+  height: 100%;
+}
+
+.flipBox_box > div:nth-child(4) {
+  background-image: linear-gradient(var(--primary-blue), var(--accent-yellow));
+  transform: rotateY(270deg) translateX(50%) rotateY(90deg);
+  height: 100%;
+}
+
+.flipBox_box > div:nth-child(5) {
+  background-color: var(--primary-blue);
+  transform: rotateX(90deg) translateY(-0.55em);
+  transform-origin: top;
+  height: 1.1em;
+}
+
+.flipBox_box > div:nth-child(5)::after {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  background-color: var(--accent-yellow);
+  clip-path: polygon(12.5% 56.25%, 25% 43.75%, 37.5% 56.25%, 75% 18.75%, 87.5% 31.25%, 37.5% 81.25%, 12.5% 56.25%);
+}
+
+.flipBox_box > div:nth-child(6) {
+  bottom: 0;
+  background-color: #ffffff;
+  transform: rotateX(90deg) translateY(0.55em);
+  transform-origin: bottom;
+  height: 1.1em;
+}
+
+/* Sombra en la misma coordenada que la caja */
+.flipBox_shadow {
+  position: absolute;
+  left: 12px !important;
+  top: 50% !important;
+  width: 1.1em;
+  height: 1.1em;
+  transform: translateY(-50%) translateZ(-1px);
+  background-color: rgba(0, 0, 0, 0.45);
+  filter: blur(0.2em);
+}
+
+/* Keyframes 3D */
+@keyframes flipBox1 {
+  0%, 100% {
+    transform: translateY(-50%) rotateX(90deg);
+    animation-timing-function: ease-out;
+  }
+  50% {
+    transform: translateY(-50%) rotateX(90deg) translateY(2em);
+    animation-timing-function: ease-in;
+  }
+}
+
+@keyframes flipBox2 {
+  from { transform: translate(-50%, -50%) rotateX(0deg) rotateY(180deg); }
+  to { transform: translate(-50%, -50%) rotateX(-180deg) rotateY(0deg); }
+}
+
+@keyframes flipBox3 {
+  0%, 100% {
+    transform: translateY(-50%) translateZ(-1px) scale(1);
+    animation-timing-function: ease-out;
+  }
+  50% {
+    transform: translateY(-50%) translateZ(-1px) scale(1.5);
+    animation-timing-function: ease-in;
+  }
+}
+
+@keyframes flipBox4 {
+  0%, 100% {
+    transform: translateY(-50%) rotateX(90deg);
+    animation-timing-function: ease-out;
+  }
+  50% {
+    transform: translateY(-50%) rotateX(90deg) translateY(2em);
+    animation-timing-function: ease-in;
+  }
+}
+
+@keyframes flipBox5 {
+  from { transform: translate(-50%, -50%) rotateX(-180deg) rotateY(0deg); }
+  to { transform: translate(-50%, -50%) rotateX(-360deg) rotateY(180deg); }
+}
+
+@keyframes flipBox6 {
+  0%, 100% {
+    transform: translateY(-50%) translateZ(-1px) scale(1);
+    animation-timing-function: ease-out;
+  }
+  50% {
+    transform: translateY(-50%) translateZ(-1px) scale(1.5);
+    animation-timing-function: ease-in;
+  }
+}

@@ -1,0 +1,29 @@
+<div class="custom-dropdown-container position-relative" [class.menu-open]="!bloqueado && abierto">
+    <div class="form-floating-custom" [class.bg-light]="bloqueado" [class.is-invalid-select]="invalido" [class.is-valid-select]="valido"
+         [style.cursor]="bloqueado ? 'not-allowed' : 'pointer'" (click)="toggleMenu()">     
+        <i class="bi input-icon" [ngClass]="icono"></i>
+        
+        <div class="custom-select-trigger">
+            {{ textoSeleccionado }}
+        </div>
+        
+        <label>{{ label }}</label>
+    </div>
+
+    <div class="custom-dropdown-menu" *ngIf="!bloqueado && abierto">
+        <div *ngIf="!opciones || opciones.length === 0" class="text-muted small text-center py-2">
+            Sin opciones disponibles
+        </div>
+
+        <label class="flipBox" *ngFor="let item of opciones">
+            <input type="checkbox" [checked]="esSeleccionado(item[campoValor])" (change)="seleccionar(item[campoValor])" />
+            <span class="flipBox_boxOuter">
+                <span class="flipBox_box">
+                    <div></div><div></div><div></div><div></div><div></div><div></div>
+                </span>
+            </span>
+            <span class="flipBox_shadow"></span>
+            <span>{{ obtenerTextoOpcion(item) }}</span>
+        </label>
+    </div>
+</div>

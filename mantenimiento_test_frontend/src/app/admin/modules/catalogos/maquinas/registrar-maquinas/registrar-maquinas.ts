@@ -1,177 +1,179 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, Input } from '@angular/core';
+import { ChangeDetectorRef, Component, Input, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ModalService } from '../../../../services/modal/modal';
 import { MessagesService } from '../../../../services/messages/messages';
 import { MaquinasService } from '../../../../services/api/maquinas/maquinas';
+import { ModalFormularioGlobal } from '../../../../components/modal-formulario-global/modal-formulario-global';
+import { SelectorFlipGlobal } from '../../../../components/selector-flip-global/selector-flip-global';
+import { BaseFormModal } from '../../../../components/base-form-modal.ts/base-form-modal.ts';
+
 
 @Component({
   selector: 'app-registrar-maquinas',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, ModalFormularioGlobal, SelectorFlipGlobal],
   standalone: true,
   templateUrl: './registrar-maquinas.html',
   styleUrl: './registrar-maquinas.css',
 })
-export class RegistrarMaquinas {
+export class RegistrarMaquinas extends BaseFormModal implements OnInit {
   @Input() pkMaquina: any = null;
 
-  protected formMaquina!: FormGroup;
+  protected form!: FormGroup;
+  protected listaAreas: any[] = [];
+  protected listacatalogoMaquina: any[] = [];
 
-  protected listaAreas:             any[] = [];
-  protected listacatalogoMaquina:   any[] = [];
+  protected etiquetasCampos: { [key: string]: string } = {
+    id_area: 'Área',
+    id_cat_machines: 'Catálogo de Máquina',
+    machines: 'Máquina',
+    brand: 'Marca',
+    model: 'Modelo',
+    serial: 'Número de serie',
+    year: 'Año',
+    weight: 'Peso (kg)',
+    voltaje: 'Voltaje (V)',
+    amperage: 'Amperaje (A)',
+    frequency: 'Frecuencia (Hz)',
+    kva: 'KVA'
+  };
 
   constructor(
-    private modal:    ModalService,
     private ch:       ChangeDetectorRef,
     private fb:       FormBuilder,
     private messages: MessagesService,
     private maquinas: MaquinasService,
-  ) {}
+  ) {
+    super();
+  }
 
-  async ngOnInit(): Promise<any> {
+  async ngOnInit(): Promise<void> {
     this.messages.mensajeEsperar();
 
     this.crearFormMaquinas();
     await this.obtenerRecursosRegistroMaquina();
 
-    if (this.pkMaquina != null) await this.obtenerDetalleMaquina(this.pkMaquina);
+    if (this.pkMaquina != null) {
+      await this.obtenerDetalleMaquina(this.pkMaquina);
+    }
 
     this.messages.cerrarMensajes();
   }
 
   protected crearFormMaquinas(): void {
-  this.formMaquina = this.fb.group({
-    id_area:         ['', [Validators.required]],
-    id_cat_machines: ['', [Validators.required]],
-    machines:        [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s./-]+$')]],
-    brand:           [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s./-]+$')]],
-    model:           [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s./-]+$')]],
-    serial:          [null, [Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s./-]+$')]],
-    year:            [null, [Validators.required, Validators.pattern('^[0-9]{4}$')]],
-    weight:          [null, [Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
-    voltaje:         [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
-    amperage:        [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
-    frequency:       [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
-    kva:             [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
-  });
-}
+    this.form = this.fb.group({
+      id_area:         ['',   [Validators.required]],
+      id_cat_machines: ['',   [Validators.required]],
+      machines:        [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s./-]+$')]],
+      brand:           [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s./-]+$')]],
+      model:           [null, [Validators.required, Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s./-]+$')]],
+      serial:          [null, [Validators.pattern('^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\\s./-]+$')]],
+      year:            [null, [Validators.required, Validators.pattern('^[0-9]{4}$')]],
+      weight:          [null, [Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
+      voltaje:         [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
+      amperage:        [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
+      frequency:       [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
+      kva:             [null, [Validators.required, Validators.pattern('^[0-9]+(\\.[0-9]+)?$')]],
+    });
+  }
 
-  public async obtenerRecursosRegistroMaquina(): Promise<any> {
+  public async obtenerRecursosRegistroMaquina(): Promise<void> {
     try {
       const respuesta: any = await this.maquinas.obtenerRecursosRegistroMaquina().toPromise();
-
-      this.listaAreas             = respuesta.recursos.listaareas;
-      this.listacatalogoMaquina   = respuesta.recursos.listacatalogomaquina;
-      
+      this.listaAreas           = respuesta.recursos.listaareas || [];
+      this.listacatalogoMaquina = respuesta.recursos.listacatalogomaquina || [];
       this.ch.detectChanges();
     } catch (error) {
-      this.messages.mensajeGenerico('error', 'error');
+      this.messages.mensajeGenerico('Error al cargar catálogos de maquinaria', 'error');
     }
   }
 
-  public async obtenerDetalleMaquina(pkMaquina: number): Promise<any> {
-    return this.maquinas.obtenerDetalleMaquina(pkMaquina).toPromise().then(
-      respuesta => {
-        const maquina = respuesta.maquinas;
+  public async obtenerDetalleMaquina(pkMaquina: number): Promise<void> {
+    const respuesta: any = await this.maquinas.obtenerDetalleMaquina(pkMaquina).toPromise();
+    const maquina = respuesta.maquinas;
 
-        this.formMaquina.get('id_area')?.setValue(maquina.id_area);
-        this.formMaquina.get('id_cat_machines')?.setValue(maquina.id_cat_machines);
-        this.formMaquina.get('machines')?.setValue(maquina.machines);
-        this.formMaquina.get('brand')?.setValue(maquina.brand);
-        this.formMaquina.get('model')?.setValue(maquina.model);
-        this.formMaquina.get('year')?.setValue(maquina.year);
-        this.formMaquina.get('serial')?.setValue(maquina.serial);
-        this.formMaquina.get('weight')?.setValue(maquina.weight);
-        this.formMaquina.get('voltaje')?.setValue(maquina.voltaje);
-        this.formMaquina.get('amperage')?.setValue(maquina.amperage);
-        this.formMaquina.get('frequency')?.setValue(maquina.frequency);
-        this.formMaquina.get('kva')?.setValue(maquina.kva);
-      }
-    );
+    this.form.patchValue({
+      id_area:         maquina.id_area,
+      id_cat_machines: maquina.id_cat_machines,
+      machines:        maquina.machines,
+      brand:           maquina.brand,
+      model:           maquina.model,
+      year:            maquina.year,
+      serial:          maquina.serial,
+      weight:          maquina.weight,
+      voltaje:         maquina.voltaje,
+      amperage:        maquina.amperage,
+      frequency:       maquina.frequency,
+      kva:             maquina.kva
+    });
   }
 
   protected registrarMaquina(): void {
-    if (this.formMaquina.invalid) {
-      this.messages.mensajeGenerico('Aún hay campos vacíos o que no cumplen con la estructura correcta.',
-        'info', 'Los campos requeridos están marcados con un *'
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.messages.mensajeGenerico(
+        `Por favor verifica los siguientes campos: ${this.obtenerCamposInvalidosTexto()}.`,
+        'info',
+        'Campos incompletos o incorrectos'
       );
       return;
     }
 
-    this.messages.mensajeConfirmacionCustom('¿Está seguro de continuar con el registro de la máquina?',
-        'question', 'Registrar máquina'
-      ).then(res => {
-        if (!res.isConfirmed) return;
-        this.messages.mensajeEsperar();
+    this.messages.mensajeConfirmacionCustom(
+      '¿Está seguro de continuar con el registro de la máquina?',
+      'question',
+      'Registrar máquina'
+    ).then(res => {
+      if (!res.isConfirmed) return;
+      this.messages.mensajeEsperar();
 
-        const maquina: any = this.formMaquina.value;
+      this.maquinas.registrarMaquina(this.form.value).toPromise().then(
+        respuesta => {
+          this.pkMaquina = respuesta.pkMaquina;
+          this.form.markAsPristine();
+          this.ch.markForCheck();
 
-        this.maquinas.registrarMaquina(maquina).toPromise().then(
-          respuesta => {
-            this.pkMaquina = respuesta.pkMaquina;
-            this.ch.markForCheck();
-
-            this.obtenerDetalleMaquina(respuesta.pkMaquina).then(() => {
-              this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
-            });
-          }, error => {
-            this.messages.mensajeGenerico('error', 'error');
-          }
-        );
-      });
+          this.obtenerDetalleMaquina(respuesta.pkMaquina).then(() => {
+            this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
+          });
+        },
+        () => this.messages.mensajeGenerico('Error al registrar la máquina', 'error')
+      );
+    });
   }
 
   protected actualizarMaquina(): void {
-    if (this.formMaquina.invalid) {
-      this.messages.mensajeGenerico('Aún hay campos vacíos o que no cumplen con la estructura correcta.', 'info', 'Los campos requeridos están marcados con un *');
-      return;
-    }
-
-    this.messages.mensajeConfirmacionCustom('¿Está seguro de continuar con la actualización de la máquina?',
-        'question', 'Actualizar máquina').then(
-          res => {
-            if (!res.isConfirmed) return;
-
-            this.messages.mensajeEsperar();
-
-            const data: any = {
-              pkMaquina: this.pkMaquina,
-              maquina: this.formMaquina.value
-            };
-
-            this.maquinas.actualizarMaquina(data).toPromise().then(
-              respuesta => {
-                this.obtenerDetalleMaquina(this.pkMaquina).then(() => {
-                  this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title)
-                });
-              }, error => {
-                this.messages.mensajeGenerico('error', 'error')
-              }
-            );
-          }
-        )
-  }
-
-  get cambiosForm(): boolean {
-    return this.formMaquina.dirty;
-  }
-
-  public cerrarModal(): void {
-    if (!this.cambiosForm) {
-      this.modal.cerrarModal();
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.messages.mensajeGenerico(
+        `Por favor verifica los siguientes campos: ${this.obtenerCamposInvalidosTexto()}.`,
+        'info',
+        'Campos incompletos o incorrectos'
+      );
       return;
     }
 
     this.messages.mensajeConfirmacionCustom(
-      '¿Está seguro de cerrar sin guardar cambios?',
+      '¿Está seguro de continuar con la actualización de la máquina?',
       'question',
-      'Cancelar registro'
-    ).then(
-      res => {
-        if (!res.isConfirmed) return;
+      'Actualizar máquina'
+    ).then(res => {
+      if (!res.isConfirmed) return;
+      this.messages.mensajeEsperar();
 
-        this.modal.cerrarModal();
-      }
-    )
+      const data = {
+        pkMaquina: this.pkMaquina,
+        maquina: this.form.value
+      };
+
+      this.maquinas.actualizarMaquina(data).toPromise().then(
+        respuesta => {
+          this.form.markAsPristine();
+          this.obtenerDetalleMaquina(this.pkMaquina).then(() => {
+            this.messages.mensajeGenerico(respuesta.mensaje, 'success', respuesta.title);
+          });
+        },
+        () => this.messages.mensajeGenerico('Error al actualizar la máquina', 'error')
+      );
+    });
   }
 }

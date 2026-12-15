@@ -1,0 +1,82 @@
+<div class="modal-body modal-global-container p-4">
+
+  <!-- CABECERA GLOBAL -->
+  <div class="pagetitle mb-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <h4 class="m-0 fw-bold text-primary-custom d-flex align-items-center">
+        <i class="bi {{ icono }} me-2 text-primary-custom"></i>
+        <span>{{ esEdicion ? 'Actualizar' : 'Registrar' }} {{ tituloEntidad }}</span>
+      </h4>
+
+      <span class="badge badge-status" [ngClass]="esEdicion ? 'bg-info-custom' : 'bg-accent'">
+        {{ esEdicion ? 'Actualizar ' + tituloEntidad : 'Nueva Solicitud' }}
+      </span>
+    </div>
+
+    <nav class="mt-2">
+      <ol class="breadcrumb m-0">
+        <li class="breadcrumb-item">{{ moduloPadre }}</li>
+        <li class="breadcrumb-item active">{{ esEdicion ? 'Actualizar' : 'Registrar' }} {{ tituloEntidad }}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <!-- TARJETA BLANCA PRINCIPAL -->
+  <div class="card card-custom-animated border-0 shadow-sm">
+    <div class="card-body p-4">
+
+      <!-- BARRA DE CONTEXTO EN VIVO (GLOBAL Y REUTILIZABLE) -->
+      <div class="global-live-bar mb-4" *ngIf="mostrarBannerContexto">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+          <div class="d-flex align-items-center gap-3">
+            <div class="folio-badge-box" *ngIf="valorFolio">
+              <span class="folio-tag">{{ etiquetaFolio }}</span>
+              <span class="folio-value">{{ valorFolio }}</span>
+            </div>
+            <div>
+              <div class="fw-bold text-primary-custom d-flex align-items-center gap-2">
+                <i class="bi bi-cpu text-accent"></i>
+                <span>{{ tituloContexto }}</span>
+                <span *ngIf="badgeContexto" class="badge-contexto">
+                  <i class="bi bi-calendar-check me-1"></i>{{ badgeContexto }}
+                </span>
+              </div>
+              <small class="text-muted d-block mt-1" *ngIf="subtituloContexto">
+                <i class="bi bi-geo-alt me-1 text-primary-custom"></i>{{ subtituloContexto }}
+              </small>
+            </div>
+          </div>
+
+          <div class="priority-chip" *ngIf="estadoChipTexto" [ngClass]="'prio-' + estadoChipClase">
+            <span class="status-dot"></span>
+            <span>{{ estadoChipTexto }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- PROYECCIÓN DEL FORMULARIO DEL MÓDULO -->
+      <ng-content select="[formulario]"></ng-content>
+
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER GLOBAL -->
+<div class="modal-footer px-4 py-3 bg-light border-0 d-flex justify-content-end gap-2">
+  <button type="button" class="btn btn-custom-cancel" (click)="onCerrar()">
+    <i class="bi bi-x-circle me-1"></i>
+    {{ hayCambios || esEdicion ? 'Cancelar' : 'Cerrar' }}
+  </button>
+
+  <ng-content select="[accionesExtra]"></ng-content>
+
+  <ng-container *ngIf="mostrarAcciones">
+    <button *ngIf="!esEdicion" type="button" class="btn btn-custom-primary" (click)="registrar.emit()">
+      <i class="bi bi-check-circle me-1"></i>Registrar
+    </button>
+
+    <button *ngIf="esEdicion" type="button" class="btn btn-custom-primary" (click)="actualizar.emit()">
+      <i class="bi bi-check-circle me-1"></i>Actualizar {{ tituloEntidad }}
+    </button>
+  </ng-container>
+</div>

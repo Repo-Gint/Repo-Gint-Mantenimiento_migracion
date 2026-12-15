@@ -1,151 +1,95 @@
-<div class="dashboard-container py-3">
-    <!-- Header y Breadcrumb -->
-    <div class="pagetitle mb-4">
-        <h1>Catálogo de Maquinaria</h1>
-        <nav>
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item">Catálogos</li>
-                <li class="breadcrumb-item active">Consulta Catálogo de Máquinas</li>
-            </ol>
-        </nav>
-    </div>
+<app-tabla-catalogo-global
+    titulo="Catálogo de Maquinaria"
+    icono="bi-cpu-fill"
+    moduloPadre="Catálogos"
+    subtitulo="Consulta Catálogo de Máquinas"
+    placeholderBusqueda="Buscar por tipo de máquina... [CTRL + K]"
+    mensajeVacio="No se encontraron categorías de máquinas registradas con los filtros actuales."
+    [totalColumnas]="3"
+    [elementosPorPagina]="5"
+    [paginador]="paginadorCatMaquinas"
+    [(datosPaginados)]="datosPaginados"
+    (consultar)="onConsultar($event)">
 
-    <section class="section dashboard">
-        <div class="row g-3">
-            <!-- Barra de Herramientas: Buscador por Backend + Filtro Estatus + Exportar -->
-            <div class="col-12 mb-2">
-                <div class="card border-0 shadow-sm rounded-3">
-                    <div class="card-body py-3">
-                        <div class="row align-items-center g-2">
-                            
-                            <!-- Buscador por texto (Disparador por Backend) -->
-                            <div class="col-xl-4 col-lg-5 col-md-6">
-                                <div class="input-group input-group-sm search-animated-box">
-                                    <span class="input-group-text bg-transparent border-end-0 text-muted ps-3">
-                                        <i class="bi bi-search"></i>
-                                    </span>
-                                    <input type="text" class="form-control border-start-0 shadow-none bg-transparent ps-2" 
-                                           placeholder="Buscar por tipo de máquina... [Enter]" 
-                                           [(ngModel)]="textoBusqueda" 
-                                           (keyup.enter)="buscarPorBackend()">
-                                    <button *ngIf="textoBusqueda" class="btn btn-link text-muted border-0 text-decoration-none" type="button" (click)="textoBusqueda = ''; buscarPorBackend()">
-                                        <i class="bi bi-x-circle-fill"></i>
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Selector de Estatus (Píldora interactiva) -->
-                            <div class="col-xl-6 col-lg-5 col-md-6 d-flex align-items-center gap-2">
-                                <div class="status-pill-switcher d-flex align-items-center bg-white p-1 rounded-pill border shadow-xs">
-                                    <span class="text-primary px-2 small"><i class="bi bi-toggle-on"></i></span>
-                                    <button type="button" class="btn btn-sm px-3 py-1 rounded-pill text-xs fw-medium transition-all" 
-                                            [ngClass]="filtroEstatus === '' ? 'btn-primary shadow-xs text-white' : 'btn-transparent text-muted'" 
-                                            (click)="filtroEstatus = ''; buscarPorBackend()">
-                                        Todos
-                                    </button>
-                                    <button type="button" class="btn btn-sm px-3 py-1 rounded-pill text-xs fw-medium transition-all" 
-                                            [ngClass]="filtroEstatus === '1' ? 'btn-success shadow-xs text-white' : 'btn-transparent text-muted'" 
-                                            (click)="filtroEstatus = '1'; buscarPorBackend()">
-                                        Activos
-                                    </button>
-                                    <button type="button" class="btn btn-sm px-3 py-1 rounded-pill text-xs fw-medium transition-all" 
-                                            [ngClass]="filtroEstatus === '0' ? 'btn-danger shadow-xs text-white' : 'btn-transparent text-muted'" 
-                                            (click)="filtroEstatus = '0'; buscarPorBackend()">
-                                        Inactivos
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Botón Exportar -->
-                            <div class="col-xl-2 col-lg-2 col-md-12 text-xl-end">
-                                <button class="btn btn-success btn-sm shadow-sm w-100 w-xl-auto d-inline-flex align-items-center justify-content-center gap-1">
-                                    <i class="bi bi-file-earmark-excel"></i> Exportar
-                                </button>
-                            </div>
-
-                        </div>
-                    </div>
+    <!-- Proyección de Filtros de Estado y Exportar -->
+    <div filtros class="card card-table-modern rounded-4 mb-3">
+        <div class="card-body py-3 px-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <!-- Switch Todos/Activos/Inactivos -->
+                <div class="status-segment-switch d-inline-flex align-items-center bg-white border rounded-pill p-1">
+                    <i class="bi bi-toggle-on fs-5 ms-2 me-1"></i>
+                    <button type="button" class="btn btn-sm rounded-pill px-3 py-1"
+                        [class.active-pill]="filtroEstatus === ''"
+                        (click)="setFiltroEstatus('')">
+                        Todos
+                    </button>
+                    <button type="button" class="btn btn-sm rounded-pill px-3 py-1"
+                        [class.active-pill]="filtroEstatus === '1'"
+                        (click)="setFiltroEstatus('1')">
+                        Activos
+                    </button>
+                    <button type="button" class="btn btn-sm rounded-pill px-3 py-1"
+                        [class.active-pill]="filtroEstatus === '0'"
+                        (click)="setFiltroEstatus('0')">
+                        Inactivos
+                    </button>
                 </div>
-            </div>
 
-            <!-- Tabla de Registros -->
-            <div class="col-12">
-                <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
-                    <div class="table-responsive">
-                        <table class="table table-striped table-hover text-center align-middle mb-0">
-                            <thead class="table-light-header">
-                                <tr>
-                                    <th class="ps-3 text-start"><i class="bi bi-cpu me-1"></i> TIPO DE MÁQUINA</th>
-                                    <th>STATUS</th>
-                                    <th class="pe-3">ACCIONES</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr *ngFor="let cat_maquina of catMaquinasPaginadas">
-                                    <td class="ps-3 text-start fw-bold text-dark">
-                                        <div class="d-flex align-items-center gap-2">
-                                            <div class="bg-primary bg-opacity-10 text-primary p-2 rounded-2">
-                                                <i class="bi bi-hdd-network fs-6"></i>
-                                            </div>
-                                            <div>
-                                                <span class="d-block">{{ cat_maquina.cat_machines }}</span>
-                                                <span class="text-muted font-monospace small fw-normal">ID: CAT-MCH-{{ cat_maquina.id_cat_machines }}</span>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <span class="badge px-2 py-1" [ngClass]="cat_maquina.activo ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle'">
-                                            <i class="bi bi-circle-fill fs-xxs me-1"></i> {{ cat_maquina.estado }}
-                                        </span>
-                                    </td>
-                                    <td class="pe-3">
-                                        <div class="d-flex justify-content-center gap-1">
-                                            <button class="btn btn-sm btn-outline-primary shadow-xs" 
-                                                    (click)="abrirModalRegistroCatMaquina(cat_maquina.id_cat_machines)" 
-                                                    title="Editar">
-                                                <i class="bi bi-pencil"></i>
-                                            </button>
-                                            <button *ngIf="!cat_maquina.activo" class="btn btn-sm btn-outline-info shadow-xs" 
-                                                    (click)="cambiarStatusCatalogoMaquina(cat_maquina)" 
-                                                    title="Activar">
-                                                <i class="bi bi-check-lg"></i>
-                                            </button>
-                                            <button *ngIf="cat_maquina.activo" class="btn btn-sm btn-outline-warning shadow-xs" 
-                                                    (click)="cambiarStatusCatalogoMaquina(cat_maquina)" 
-                                                    title="Inactivar">
-                                                <i class="bi bi-x-lg"></i>
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <tr *ngIf="datosTabla.length === 0">
-                                    <td colspan="3" class="text-center py-5 text-muted">
-                                        <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary opacity-50"></i>
-                                        No se encontraron categorías de máquinas registradas con los filtros actuales.
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- Footer Paginación (5 elementos por página con modal de espera) -->
-                    <div class="card-footer bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2 border-top">
-                        <span class="text-muted small">
-                            Mostrando del {{ (paginaActual - 1) * elementosPorPagina + 1 }} al {{ mathMin(paginaActual * elementosPorPagina, datosTabla.length) }} de {{ datosTabla.length }} registros (5 por página)
-                        </span>
-                        <div class="btn-group shadow-sm" role="group">
-                            <button type="button" class="btn btn-outline-secondary btn-sm px-3" [disabled]="paginaActual === 1" (click)="cambiarPagina(paginaActual - 1)">
-                                <i class="bi bi-chevron-left"></i> Anterior
-                            </button>
-                            <button type="button" class="btn btn-primary btn-sm px-3 fw-bold" disabled>{{ paginaActual }}</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm px-3" [disabled]="paginaActual * elementosPorPagina >= datosTabla.length" (click)="cambiarPagina(paginaActual + 1)">
-                                Siguiente <i class="bi bi-chevron-right"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                </div>
+                <!-- Botón Exportar -->
+                <button class="btn btn-animated btn-exportar rounded-pill px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-file-earmark-excel-fill fs-6"></i>
+                    <span>Exportar</span>
+                </button>
             </div>
         </div>
-    </section>
-</div>
+    </div>
+
+    <!-- Proyección de Columnas -->
+    <tr columnas>
+        <th class="ps-4 text-start"><i class="bi bi-cpu me-1"></i> TIPO DE MÁQUINA</th>
+        <th>STATUS</th>
+        <th class="text-end pe-4">ACCIONES</th>
+    </tr>
+
+    <!-- Proyección de Filas -->
+    <ng-container filas>
+        <tr *ngFor="let cat_maquina of datosPaginados" class="row-hover-effect">
+            <td class="ps-4 text-start">
+                <div class="d-flex align-items-center">
+                    <div class="icon-box-gradient me-3">
+                        <i class="bi bi-hdd-network fs-5"></i>
+                    </div>
+                    <div>
+                        <span class="fw-bold text-dark d-block">{{ cat_maquina.cat_machines }}</span>
+                        <span class="text-muted font-monospace small fw-normal">ID: CAT-MCH-{{ cat_maquina.id_cat_machines }}</span>
+                    </div>
+                </div>
+            </td>
+            <td>
+                <span class="badge px-3 py-2 rounded-pill fw-bold"
+                      [ngClass]="cat_maquina.activo ? 'badge-status-active' : 'badge-status-inactive'">
+                    &bull; {{ cat_maquina.estado }}
+                </span>
+            </td>
+            <td class="text-end pe-4">
+                <div class="d-inline-flex gap-2">
+                    <button class="btn btn-sm btn-action-modern" 
+                            (click)="abrirModalRegistroCatMaquina(cat_maquina.id_cat_machines)" 
+                            title="Editar">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+                    <button *ngIf="!cat_maquina.activo" class="btn btn-sm btn-action-success" 
+                            (click)="cambiarStatusCatalogoMaquina(cat_maquina)" 
+                            title="Activar">
+                        <i class="bi bi-check-lg"></i>
+                    </button>
+                    <button *ngIf="cat_maquina.activo" class="btn btn-sm btn-action-danger" 
+                            (click)="cambiarStatusCatalogoMaquina(cat_maquina)" 
+                            title="Inactivar">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+            </td>
+        </tr>
+    </ng-container>
+</app-tabla-catalogo-global>
